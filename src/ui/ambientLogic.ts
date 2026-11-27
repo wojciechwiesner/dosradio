@@ -41,6 +41,7 @@ export const GROUP_SCENE: Record<MusicGroupId, SceneId> = {
   'chill-noc': 'night',
   'fokus-puls': 'focus',
   'przestrzenie-b2b': 'focus',
+  'dzieci': 'aurora',
 };
 
 /** One mood per preset station, so moving between stations actually changes the picture. */
@@ -65,6 +66,8 @@ export const STATION_SCENE: Record<string, SceneId> = {
   'tribal-techno': 'laser', 'goa-trance': 'warp', 'hard-dance': 'laser', 'tekk': 'laser',
   // Przestrzenie B2B
   'salon-beauty-spa': 'ocean', 'lobby-hotelowe': 'candle', 'poczekalnia': 'focus',
+  // Dla dzieci
+  'dzieci-zabawa': 'liquid', 'dzieci-przygoda': 'aurora', 'dzieci-usypianki': 'candle',
 };
 
 const NAME_HINTS: Array<[RegExp, SceneId]> = [

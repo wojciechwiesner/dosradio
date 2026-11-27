@@ -48,6 +48,11 @@ import { wireClassicSocialStudio } from './socialCreatorStudio';
 import { classicShortcut, stepStation } from './keyboard';
 import { startPlaybackFlow } from './playbackGate';
 import { initShuffle } from './shuffle';
+// kids: "Bajka na dobranoc"
+import { initKidsStory, type KidsStoryCard } from './kidsStory';
+import { shouldShowStoryCard } from '../radio/kidsStory';
+import { LULLABY_STATION_ID } from '../radio/kidsStations';
+// /kids
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const element = document.getElementById(id);
@@ -218,6 +223,7 @@ function renderStations(): void {
 
   container.replaceChildren(...cards);
   updateNowPlayingHeader();
+  kidsCard?.setVisible(shouldShowStoryCard(prefs.activeGroup, stationById(prefs.station))); // kids
 }
 
 function renderCategories(): void {
@@ -303,6 +309,7 @@ function renderAccess(): void {
 }
 
 let ambient: AmbientGL | null = null;
+let kidsCard: KidsStoryCard | null = null; // kids
 let hostCaption: ReturnType<typeof createHostLiveCaption> | null = null;
 
 // --- engine --------------------------------------------------------------------
@@ -769,6 +776,21 @@ initPlus({
   },
 });
 initProgrammeLine($('inProgramme'), engine.pillQueue);
+
+// --- kids: "Bajka na dobranoc" over the Usypianki bed ---------------------------------
+kidsCard = initKidsStory($('kidsStory'), {
+  onStatus: (text, isError) => setStatus(text, isError),
+  playLullabyBed: async () => {
+    if (prefs.station !== LULLABY_STATION_ID) await chooseStation(stationById(LULLABY_STATION_ID));
+    if (!engine.isPlaying) await togglePlay();
+  },
+  setVoiceBed: async (active, keepLock = active) => engine.setExternalVoiceBed(active, keepLock),
+  getVolume: () => prefs.volume,
+  setVolume: (value) => engine.setVolume(value),
+  stopRadio: () => { if (engine.isPlaying) engine.stop(); },
+});
+kidsCard.setVisible(shouldShowStoryCard(prefs.activeGroup, stationById(prefs.station)));
+// /kids
 
 // --- mood composer ---------------------------------------------------------------
 const moodForm = $<HTMLFormElement>('moodForm');

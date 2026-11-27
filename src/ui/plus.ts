@@ -44,7 +44,7 @@ const POLL_MS = 100;
  * while the current one plays and scheduled on the audio clock, so there are no gaps; music
  * and bumper parts get a 1.5 s fade on both edges.
  */
-class SequencePlayer {
+export class SequencePlayer {
   private generation = 0;
   private active = false;
   private readonly ctx = getSharedAudioContext();

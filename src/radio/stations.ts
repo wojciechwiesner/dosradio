@@ -4,6 +4,7 @@
  */
 
 import { EXTRA_MUSIC_GROUPS, EXTRA_STATIONS } from './extraStations';
+import { KIDS_GROUP, KIDS_STATIONS } from './kidsStations';
 
 export type MusicGroupId =
   | 'fokus-puls'
@@ -13,7 +14,8 @@ export type MusicGroupId =
   | 'etno-folk'
   | 'chill-noc'
   | 'techno-rave'
-  | 'przestrzenie-b2b';
+  | 'przestrzenie-b2b'
+  | 'dzieci';
 
 export interface MusicGroup {
   id: MusicGroupId;
@@ -28,6 +30,8 @@ export interface Station {
   name: string;
   tagline: string;
   prompt: string;
+  /** Lyria negative prompt for this station; NEGATIVE_PROMPT when unset (kids stations set their own). */
+  negative?: string;
   bpm: number;
   density: number;
   brightness: number;
@@ -82,6 +86,7 @@ export const MUSIC_GROUPS: MusicGroup[] = [
     stations: ['deep-house', 'poranna-kawa', 'groove-funk', 'deep-ambient', 'warm-jazz', 'trip-hop', 'nocny-dub'],
   },
   ...EXTRA_MUSIC_GROUPS,
+  KIDS_GROUP,
 ];
 
 export const NEGATIVE_PROMPT = 'vocals, singing, harsh noise, screeching leads, distortion';
@@ -474,6 +479,7 @@ export const STATIONS: Station[] = [
     group: 'etno-folk',
   },
   ...EXTRA_STATIONS,
+  ...KIDS_STATIONS,
 ];
 
 export const DEFAULT_STATION_ID = 'dos-groove';
@@ -566,6 +572,7 @@ export function applyCatalog(payload: CatalogPayload | null | undefined): {
         name: raw.name ?? existing?.name ?? raw.id,
         tagline: raw.tagline ?? existing?.tagline ?? '',
         prompt: raw.prompt ?? existing?.prompt ?? 'instrumental electronic music',
+        negative: existing?.negative,
         bpm: typeof raw.bpm === 'number' ? raw.bpm : (existing?.bpm ?? 120),
         density: typeof raw.density === 'number' ? raw.density : (existing?.density ?? 0.5),
         brightness: typeof raw.brightness === 'number' ? raw.brightness : (existing?.brightness ?? 0.5),

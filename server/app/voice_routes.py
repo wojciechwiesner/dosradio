@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 
 from .hosts import BORROWED_HOSTS, DEFAULT_HOST_STATION, HOSTS, host_for, intro_line
+from .kids import is_kids_station
 from .news import NewsService, Story, story_headline
 from .radio_script import OUTRO_PHRASES, intro_script, outro_script, teaser_script
 from .spoken_time import spoken_time_pl
@@ -34,6 +35,13 @@ def _known_story(news: NewsService, story_id: str) -> Story:
 def _known_station(station: str) -> None:
     if station not in HOSTS and station not in BORROWED_HOSTS:
         raise HTTPException(400, "Nieznana stacja.")
+
+
+def _break_station(station: str) -> None:
+    """A station that may air a news break: known, and not one of the kids stations."""
+    _known_station(station)
+    if is_kids_station(station):
+        raise HTTPException(404, "Na stacjach dla dzieci nie ma wiadomości.")
 
 
 def _location_or_400(lat: Optional[float], lon: Optional[float], city: Optional[str]) -> Optional[str]:
@@ -88,7 +96,7 @@ def build_voice_router(
         match = TIME_RE.fullmatch(time_hm)
         if not match:
             raise HTTPException(400, "bad time")
-        _known_station(station)
+        _break_station(station)
         suffix = f"-{kind}" if kind else ""
         text = intro_script(kind, spoken_time_pl(int(match.group(1)), int(match.group(2))), intro_line(station))
         return await voiced(voice_dir / f"intro-{station}-{time_hm.replace(':', '')}{suffix}.wav", text, station)
@@ -110,8 +118,8 @@ def build_voice_router(
         station: str = Query(DEFAULT_HOST_STATION),
     ) -> FileResponse:
         require_access(request)
+        _break_station(station)
         known = _known_story(news, story)
-        _known_station(station)
         text = teaser_script(story_headline(known), known.id)
         return await voiced(voice_dir / f"teaser-{station}-{known.id}.wav", text, station)
 
@@ -146,7 +154,7 @@ def build_voice_router(
     ) -> FileResponse:
         require_access(request)
         place = _location_or_400(lat, lon, city)
-        _known_station(station)
+        _break_station(station)
         report = await _weather_or_error(weather, lat, lon, place)
         city_key = hashlib.sha1(report.city.encode()).hexdigest()[:12]
         hour_key = time.strftime("%Y%m%d%H")

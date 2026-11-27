@@ -19,10 +19,10 @@ import {
 } from '../src/ui/prefs';
 
 describe('Music Groups & 42 Stations Catalog', () => {
-  it('defines 8 hierarchical music groups and assigns every station to a valid group', () => {
-    expect(MUSIC_GROUPS.length).toBe(8);
+  it('defines 9 hierarchical music groups (with "Dla dzieci") and assigns every station to a valid group', () => {
+    expect(MUSIC_GROUPS.length).toBe(9);
     const groupIds = new Set(MUSIC_GROUPS.map((g) => g.id));
-    expect(groupIds.size).toBe(8);
+    expect(groupIds.size).toBe(9);
     for (const st of STATIONS) {
       expect(groupIds.has(st.group)).toBe(true);
       expect(groupById(st.group).id).toBe(st.group);
