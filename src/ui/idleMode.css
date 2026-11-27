@@ -1,0 +1,44 @@
+/* Lean-back: after 12 s idle while playing, the chrome fades, the shader brightens, transport glows on the beat. */
+
+:root { --ambi-kick: 0; --ambi-tint: 212 255 58; }
+
+/* Chrome that fades. The transport, station title and tagline are deliberately not listed. */
+.topbar, .section > :not(.section-head), .section-head > :not(.shuffle-btn), footer, .legal, .onair,
+.player-head, .actions, .status, .upcoming, .comment-feed, .in-programme, .volume, .os-handle {
+  transition: opacity 250ms ease-out;
+}
+body.lean-back .topbar, body.lean-back .section > :not(.section-head), body.lean-back .section-head > :not(.shuffle-btn),
+body.lean-back footer, body.lean-back .legal, body.lean-back .onair, body.lean-back .player-head,
+body.lean-back .actions, body.lean-back .status, body.lean-back .upcoming, body.lean-back .comment-feed,
+body.lean-back .in-programme, body.lean-back .volume, body.lean-back .os-handle {
+  opacity: 0.18;
+  transition: opacity 900ms ease-out;
+}
+body.lean-back .now-station, body.lean-back .now-tagline { opacity: 0.85; transition: opacity 900ms ease-out; }
+body.lean-back.ambient-on .topbar, body.lean-back.ambient-on .card,
+body.lean-back.ambient-on .player, body.lean-back.ambient-on .onair {
+  background: rgba(11, 11, 12, 0.12);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+body.ambient-on .topbar, body.ambient-on .card, body.ambient-on .player, body.ambient-on .onair {
+  transition: background-color 250ms ease-out, backdrop-filter 250ms ease-out, -webkit-backdrop-filter 250ms ease-out;
+}
+body.lean-back, body.lean-back * { cursor: none !important; }
+
+/* Soft ring on the transport, breathing with the kick; colour follows the scene tint. */
+body.lean-back .transport .play, body.lean-back .shuffle-btn, body.lean-back .os-dock .os-btn {
+  box-shadow:
+    0 0 calc(16px + 36px * var(--ambi-kick)) calc(1px + 7px * var(--ambi-kick)) rgb(var(--ambi-tint) / calc(0.22 + 0.4 * var(--ambi-kick))),
+    0 0 0 calc(1px + 2px * var(--ambi-kick)) rgb(var(--ambi-tint) / calc(0.35 + 0.4 * var(--ambi-kick)));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topbar, .section > :not(.section-head), .section-head > :not(.shuffle-btn), footer, .legal, .onair,
+  .player-head, .actions, .status, .upcoming, .comment-feed, .in-programme, .volume, .os-handle,
+  body.lean-back .topbar, body.lean-back .section > :not(.section-head), body.lean-back .onair, body.lean-back .actions,
+  body.lean-back .now-station, body.lean-back .now-tagline { transition: none !important; }
+  body.lean-back .transport .play, body.lean-back .shuffle-btn, body.lean-back .os-dock .os-btn {
+    box-shadow: 0 0 22px 2px rgb(var(--ambi-tint) / 0.4), 0 0 0 2px rgb(var(--ambi-tint) / 0.5);
+  }
+}

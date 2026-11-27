@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- **Lean-back idle mode (Classic)**: after 12 s without activity while playing (no dialog, text input or Orbita) `body.lean-back`
+  brightens the shader through a `boost` uniform (0 to 1 over 1.6 s, back over 0.5 s; brightness cap .42 to .62, 1.35x
+  exposure, lighter vignette, stronger kick). Chrome fades to 0.18, title and now-playing stay readable, the transport
+  glows with the beat (`--ambi-kick`, `--ambi-tint`; static under reduced motion), the cursor hides, any activity exits
+  instantly (pointer moves under 6 px are ignored). Pure state machine in `src/ui/idleMode.ts`.
+- **One-hand mobile layout** (portrait, up to 600 px, browser and installed PWA): bottom thumb dock above the tab bar
+  (72 px play, prev/next, shuffle, volume, sheet handle), swipe left/right = next/previous station, swipe up opens the
+  station sheet (group chips, large rows, 40% / 92% snap points, drag to close, focus trap, Escape, `aria-modal`),
+  guarded haptics. Gesture logic is pure and tested (`src/ui/oneHandGestures.ts`). Desktop layout unchanged.
+- PWA manifest: `display_override` and dark theme/background colours.
+- `scripts/e2e-idle-onehand.mjs`: Playwright (Chrome) browser proof; `__ambiDebug` gained `boost` and `forcePlaying`.
 - **14 ambient scenes**: nature, techno, night, focus, aurora, ocean, synthwave, neon, smoke, dunes, laser, warp, liquid
   and candle. Every preset station has its own mood (`STATION_SCENE`), plus a stable per-station variant (palette,
   layout, camera), so two techno stations no longer look the same. The shader evaluates only the two scenes being

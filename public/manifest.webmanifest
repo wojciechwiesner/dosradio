@@ -6,8 +6,9 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#07060a",
-  "theme_color": "#07060a",
+  "display_override": ["standalone"],
+  "background_color": "#0b0b0c",
+  "theme_color": "#0b0b0c",
   "orientation": "portrait-primary",
   "categories": ["music", "news", "entertainment"],
   "icons": [

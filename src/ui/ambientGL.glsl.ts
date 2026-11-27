@@ -15,7 +15,7 @@ precision mediump float;
 uniform vec2 r;uniform float t;
 uniform float sa;uniform float sb;uniform float va;uniform float vb;uniform float mx;
 uniform float kick;uniform float level;uniform float bass;uniform float voice;
-uniform float host;uniform float shimmer;
+uniform float host;uniform float shimmer;uniform float boost;
 const vec3 LIME=vec3(.83,1.,.23);
 
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -337,8 +337,9 @@ void main(){
  if(mx>.001){col+=scene(sb,uv,vb)*mx;tint+=sceneTint(sb)*mx;}
  if(shimmer>.001)col+=LIME*shimmer*.05*smoothstep(.2,0.,abs(uv.x-(1.-shimmer)))*(.6+.4*sin(uv.y*40.+t*6.));
  float g=h(gl_FragCoord.xy+fract(t)*91.)*.04;col+=g-.02;
- col*=1.-.55*pow(length(uv-.5)*1.25,2.);
- col=min(col,vec3(.42));
+ col*=1.-(.55-.33*boost)*pow(length(uv-.5)*1.25,2.);
+ col*=1.+.35*boost;
+ col=min(col,vec3(.42+.2*boost));
  // The host sits above the scene brightness cap so the "reflection" reads through the glass panels.
  if(host>.001)col=min(col+presence(uv,tint)*host*1.6,vec3(.78));
  gl_FragColor=vec4(col,1.);}

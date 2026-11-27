@@ -327,3 +327,29 @@ export function needsFrames(g: FrameGate): boolean {
   if (g.hidden || g.reduced) return false;
   return g.playing || g.transitioning || g.idleMs < IDLE_PAUSE_MS;
 }
+
+// ---------- lean-back boost ----------
+export const BOOST_RISE_S = 1.6;
+export const BOOST_FALL_S = 0.5;
+/** Kick reaction gain at full boost (the music is allowed to hit a bit harder in lean-back). */
+export const BOOST_KICK_GAIN = 0.35;
+/** Reduced motion: a subtle, instant lift instead of an eased one. */
+export const BOOST_REDUCED = 0.6;
+
+/** Linear approach of `current` to `target`: 1.6 s up, 0.5 s down. */
+export function stepBoost(current: number, target: number, dt: number): number {
+  const rate = dt / (target > current ? BOOST_RISE_S : BOOST_FALL_S);
+  return target > current ? Math.min(target, current + rate) : Math.max(target, current - rate);
+}
+
+/** Scene tint as RGB 0-1, same order and values as sceneTint() in the shader. Drives the --ambi-tint glow. */
+export const SCENE_TINT: readonly (readonly [number, number, number])[] = [
+  [.75, .9, .8], [.8, .9, .85], [1, .75, .6], [.55, .95, .8], [.5, 1, .8], [.55, .8, 1], [1, .55, .8],
+  [.8, .6, 1], [1, .75, .5], [1, .7, .45], [1, .6, .6], [.7, .8, 1], [.6, .75, 1], [1, .75, .5],
+];
+
+export function blendTint(from: number, to: number, mix: number): [number, number, number] {
+  const a = SCENE_TINT[from] ?? SCENE_TINT[3];
+  const b = SCENE_TINT[to] ?? SCENE_TINT[3];
+  return [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * mix) as [number, number, number];
+}
