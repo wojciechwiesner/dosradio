@@ -18,6 +18,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   guarded haptics. Gesture logic is pure and tested (`src/ui/oneHandGestures.ts`). Desktop layout unchanged.
 - PWA manifest: `display_override` and dark theme/background colours.
 - `scripts/e2e-idle-onehand.mjs`: Playwright (Chrome) browser proof; `__ambiDebug` gained `boost` and `forcePlaying`.
+- **"Dla dzieci" music group** (`dzieci`, soft pink `#f6a5c0`): three gentle instrumental stations, all hosted by
+  Zosia (warm, calm voice Achernar): Wesoła zabawa (`dzieci-zabawa`, ukulele/glockenspiel/marimba, 110 BPM), Bajkowa
+  przygoda (`dzieci-przygoda`, pizzicato and light woodwinds, 96 BPM) and Usypianki (`dzieci-usypianki`, music box,
+  celesta and warm pads, 62 BPM, no percussion). Each station has its own Lyria negative prompt ("vocals, singing, harsh
+  noise, distortion, aggressive drums, scary", plus "drums, percussion" for Usypianki), used by both the recorder and
+  live Lyria. The stations are in the frontend catalog (`src/radio/kidsStations.ts`), the server catalog seed and the
+  recorder specs (`server/app/kids.py`), so the recorder fills their empty archives first. Ambient scenes: zabawa ->
+  liquid, przygoda -> aurora, usypianki -> candle.
+- **Kid-safe stations**: no news breaks, no "news now", no weather, no pills and no ad/ramówka spots on kids stations
+  (engine gate `onKidsStation`, `/social/spot` returns `skip` with tier `kids`, news intro/teaser/weather clips return
+  404). Listener comments are never read out there; the host's live links get no news headline and an extra rule set
+  (gentle simple Polish, 1-2 short sentences, no news, ads or adult topics). Kids host lines: `server/app/kids_hosts.py`.
+- **"Bajka na dobranoc"** (`POST /radio-api/kids/story`, `server/app/kids_story.py`): optional hero, place, theme and
+  child name (at most 40 characters each, moderated, tags and links stripped, violent or scary ideas refused), length 3/5/8
+  min and "Po bajce usypianka". Gemini writes a gentle Polish bedtime story for ages 3-8 with a slowing, sleepy ending;
+  the TTS chain narrates it in Zosia's voice; parts are stored like podcasts under `<data>/kids_stories/` and cached by
+  normalized parameters (a replay is free). Daily quota: 1 new story for free listeners, 5 for Plus (the 6 h trial counts
+  as Plus), in the podcast quota table under the `kids:` prefix; a failed run gives the slot back. `GET
+  /radio-api/kids/quota`, `GET /radio-api/kids/story/{id}` and `/{id}/{part}.wav`. The child's name is never logged.
+- **Story card in Classic** (`src/ui/kidsStory.ts`, pure logic in `src/radio/kidsStory.ts`): shown with the kids group
+  or a kids station. Preset chips (bohater, miejsce, temat), "Losuj bajkę", child name, length, lullaby toggle with a
+  sleep timer (10/20/30 min, then the master volume fades out over 60 s and the radio stops). The story plays over the
+  Usypianki bed through the podcast voice-bed path. Progress "Piszę bajkę…" / "Czytam…", error state with retry, SVG
+  icons only, no external links. Tests: `tests/kids.test.ts`, `tests/kidsEngine.test.ts`, `server/tests/test_kids.py`.
+>>>>>>> .merge_file_8I5S2m
 - **14 ambient scenes**: nature, techno, night, focus, aurora, ocean, synthwave, neon, smoke, dunes, laser, warp, liquid
   and candle. Every preset station has its own mood (`STATION_SCENE`), plus a stable per-station variant (palette,
   layout, camera), so two techno stations no longer look the same. The shader evaluates only the two scenes being

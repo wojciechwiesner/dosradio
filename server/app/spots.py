@@ -8,6 +8,7 @@ import wave
 
 from .auth import Access
 from .hosts import host_for
+from .kids import is_kids_station
 
 SPOTS_CATALOG: list[dict[str, str]] = [
     {
@@ -142,6 +143,8 @@ class SpotService:
         return list(SPOTS_CATALOG)
 
     def pick_for_access(self, access: Access, station_id: str = "dos-groove") -> dict[str, Any]:
+        if is_kids_station(station_id):  # no ads or promos on the kids stations, whatever the plan
+            return {"skip": True, "tier": "kids", "spot": None}
         if access.plus:  # subscribers and the 6 h full-experience trial hear no spots
             return {"skip": True, "tier": "plus", "spot": None}
         tier = "free" if access.registered else "guest"

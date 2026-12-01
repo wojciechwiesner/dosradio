@@ -29,6 +29,7 @@ import { AiredStore } from './airedStore';
 import { ProgrammeState } from './programmeState';
 import { breakClips, planBreak, upcomingStory, HOURLY_MAX_MS, type WeatherPlace } from './programme';
 import { runClips } from './breakRunner';
+import { isKidsStation } from './kidsStations';
 import { createStreamElement, isIOS, type StreamHandle } from '../audio/streamElement';
 import { ToneKiller } from '../dsp/toneKiller';
 import { PillQueue } from './pillQueue';
@@ -529,7 +530,12 @@ export class PublicRadioEngine {
       preferredStation && groupStations.some((s) => s.id === preferredStation.id)
         ? preferredStation
         : groupStations.find((s) => s.id === this.station.id) ?? groupStations[0] ?? this.station;
+    const wasKids = this.onKidsStation;
     this.station = chosen;
+    if (wasKids !== this.onKidsStation && this.playing && this.hostMode === 'with-host') {
+      this.clearSchedule();
+      this.scheduleNextBreak();
+    }
     this.events.onStationChange?.(chosen, groupId);
     this.syncGroupRotationTimer();
     if (!this.playing) return;
@@ -573,7 +579,7 @@ export class PublicRadioEngine {
       clearTimeout(this.ramowkaSpotTimer);
       this.ramowkaSpotTimer = null;
     }
-    if (!this.playing || !this.autoRamowka || this.hostMode === 'music-only') return;
+    if (!this.playing || !this.autoRamowka || this.hostMode === 'music-only' || this.onKidsStation) return;
     const now = new Date();
     const min = now.getMinutes();
     const targetMins = [10, 30, 50];
@@ -592,7 +598,7 @@ export class PublicRadioEngine {
   }
 
   async playRamowkaSpot(spotId: string = this.activeSpotId): Promise<void> {
-    if (!this.playing || this.speaking || this.hostMode === 'music-only') return;
+    if (!this.playing || this.speaking || this.hostMode === 'music-only' || this.onKidsStation) return; // no ads for kids
     const raw = await radioApi.ramowkaSpotAudio(spotId);
     if (!raw || !this.playing || this.speaking) return;
     let buffer: AudioBuffer;
@@ -622,7 +628,12 @@ export class PublicRadioEngine {
       this.usingGroupStream = false;
       this.syncGroupRotationTimer();
     }
+    const wasKids = this.onKidsStation;
     this.station = station;
+    if (wasKids !== this.onKidsStation && this.playing && this.hostMode === 'with-host') {
+      this.clearSchedule(); // entering the kids stations drops the pending news break; leaving brings it back
+      this.scheduleNextBreak();
+    }
     this.events.onStationChange?.(station, this.playGroupId);
     if (!this.playing) return;
 
@@ -693,7 +704,7 @@ export class PublicRadioEngine {
   }
 
   async newsNow(): Promise<void> {
-    if (this.hostMode === 'music-only') return;
+    if (this.hostMode === 'music-only' || this.onKidsStation) return;
     if (this.ctx.state === 'suspended') {
       await this.ctx.resume().catch(() => {});
     }
@@ -849,6 +860,11 @@ export class PublicRadioEngine {
     }
   }
 
+  /** Kids stations ("Dla dzieci"): no news breaks, no ad spots; the host only says short gentle lines. */
+  get onKidsStation(): boolean {
+    return isKidsStation(this.station);
+  }
+
   private clearSchedule(): void {
     this.timers.forEach(clearTimeout);
     this.timers = [];
@@ -856,7 +872,7 @@ export class PublicRadioEngine {
 
   private scheduleNextBreak(): void {
     this.clearSchedule(); // idempotent: never two pending break timers
-    if (this.hostMode === 'music-only' || (!this.newsEnabled && this.pillQueue.isEmpty)) {
+    if (this.hostMode === 'music-only' || this.onKidsStation || (!this.newsEnabled && this.pillQueue.isEmpty)) {
       this.nextSlot = null;
       this.events.onNextBreak(null);
       return;
@@ -939,6 +955,7 @@ export class PublicRadioEngine {
 
   private async airBreak(slot: Date, standalone = false): Promise<void> {
     if ((this.speaking && !standalone) || (!this.playing && !standalone) || this.hostMode === 'music-only') return;
+    if (this.onKidsStation) return; // no news, weather or pills on the kids stations
     if (standalone && this.speaking) {
       this.stopVoiceSource();
     }
