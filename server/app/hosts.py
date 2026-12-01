@@ -392,6 +392,10 @@ from .catalog_extra import EXTRA_BORROWED_HOSTS
 
 BORROWED_HOSTS.update(EXTRA_BORROWED_HOSTS)
 
+from .kids_hosts import KIDS_HOSTS  # noqa: E402  (needs Host defined above)
+
+HOSTS.update(KIDS_HOSTS)
+
 
 def intro_line(station_id: str) -> str:
     host = host_for(station_id)

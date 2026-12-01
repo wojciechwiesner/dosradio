@@ -8,6 +8,7 @@ from typing import Any
 from .archive import ArchiveRegistry
 from .catalog_extra import EXTRA_BUILTIN_STATIONS, EXTRA_GROUPS, RAW_TECHNO_OVERRIDE
 from .db import Database
+from .kids import KIDS_BUILTIN_STATIONS, KIDS_GROUP, KIDS_RECORDER_SPECS
 from .recorder import STATION_SPECS
 
 SLUG_RE = re.compile(r"^[a-z0-9-]{2,48}$")
@@ -84,6 +85,7 @@ DEFAULT_GROUPS: list[dict[str, Any]] = [
         "sort_order": 6,
     },
     *EXTRA_GROUPS,
+    KIDS_GROUP,
 ]
 
 EXISTING_STATION_METADATA: dict[str, dict[str, Any]] = {
@@ -391,6 +393,8 @@ NEW_BUILTIN_STATIONS: list[dict[str, Any]] = [
 def _build_default_stations() -> list[dict[str, Any]]:
     stations: list[dict[str, Any]] = []
     for station_id, spec in STATION_SPECS.items():
+        if station_id in KIDS_RECORDER_SPECS:
+            continue  # seeded below with their own group and names
         meta = EXISTING_STATION_METADATA.get(
             station_id,
             {
@@ -419,6 +423,7 @@ def _build_default_stations() -> list[dict[str, Any]]:
         )
     stations.extend(NEW_BUILTIN_STATIONS)
     stations.extend([{**st, "enabled": True, "is_builtin": True} for st in EXTRA_BUILTIN_STATIONS])
+    stations.extend([{**st, "enabled": True, "is_builtin": True} for st in KIDS_BUILTIN_STATIONS])
     return stations
 
 
@@ -590,6 +595,7 @@ class CatalogService:
                 "brightness": st["brightness"],
                 "group_id": st["group_id"],
                 "host": st["host"],
+                **({"negative": KIDS_RECORDER_SPECS[st["id"]]["negative"]} if st["id"] in KIDS_RECORDER_SPECS else {}),
             }
             for st in pub["stations"]
         }

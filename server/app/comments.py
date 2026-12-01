@@ -34,6 +34,7 @@ from pydantic import BaseModel, Field
 from .auth import client_ip
 from .db import Database
 from .hosts import Host, host_for
+from .kids import KIDS_HOST_RULES, is_kids_station
 from .moderation import LLMModerator, moderate, moderate_with_llm
 from .radio_script import strip_emoji
 
@@ -205,14 +206,15 @@ RULES = (
 )
 
 
-def build_link_prompt(host: Host, memory: list[str], now: float, headline: str | None) -> str:
+def build_link_prompt(host: Host, memory: list[str], now: float, headline: str | None, kids: bool = False) -> str:
     mem = "\n".join(f"- {m}" for m in memory) or "- (nic jeszcze dziś nie było)"
-    news = f"Temat dnia w serwisie informacyjnym: {headline}." if headline else ""
+    news = f"Temat dnia w serwisie informacyjnym: {headline}." if headline and not kids else ""
+    rules = f"{RULES}\n{KIDS_HOST_RULES}" if kids else RULES
     return (
         f"{persona_block(host)}\n\nPamięć dnia (nie powtarzaj się, możesz nawiązać):\n{mem}\n\n"
         f"Teraz: {time_context(now)}. {news}\n\n"
         "Zadanie: powiedz krótkie wejście między utworami. Nawiąż do pory dnia, do swojego wątku dnia albo do czegoś z pamięci, "
-        "dorzuć coś od siebie, w swoim stylu, i wróć do muzyki.\n" + RULES
+        "dorzuć coś od siebie, w swoim stylu, i wróć do muzyki.\n" + rules
     )
 
 
@@ -499,13 +501,14 @@ class CommentService:
         if brk:
             return self._break_payload(brk, None)
         host = host_for(station_id)
+        kids = is_kids_station(station_id)
         headline = None
-        if self.headline is not None:
+        if self.headline is not None and not kids:  # no news on the kids stations
             try:
                 headline = self.headline()
             except Exception:
                 headline = None
-        line = await self._llm_line(build_link_prompt(host, self.memory(host.name), self.clock(), headline), "host_link")
+        line = await self._llm_line(build_link_prompt(host, self.memory(host.name), self.clock(), headline, kids=kids), "host_link")
         if not line:
             return None  # the player falls back to the static chatter clips
         with self.db.connect() as conn:
@@ -516,6 +519,8 @@ class CommentService:
     async def next_break(self, station_id: str) -> dict[str, Any] | None:
         lock = self._break_locks.setdefault(station_id, asyncio.Lock())
         async with lock:  # one generation per station at a time, every listener shares the result
+            if is_kids_station(station_id):  # listener comments are never read out to children
+                return await self._live_link(station_id)
             current = self._current_comment_break(station_id)
             if current:
                 row, brk = current

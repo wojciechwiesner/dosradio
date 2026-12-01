@@ -120,6 +120,34 @@ export interface RamowkaStateResponse {
   };
 }
 
+export interface KidsStoryBody {
+  hero?: string;
+  place?: string;
+  theme?: string;
+  child_name?: string;
+  minutes: 3 | 5 | 8;
+  lullaby: boolean;
+}
+
+export interface KidsStoryQuota {
+  limit: number;
+  used: number;
+  remaining: number;
+  plus: boolean;
+  reset_at: number;
+}
+
+export interface KidsStoryManifest {
+  id: string;
+  title: string;
+  summary: string;
+  station: string;
+  minutes: number;
+  lullaby: boolean;
+  parts: Array<{ kind: string; section: string; speaker: string; text: string; file: string; url: string }>;
+  quota?: KidsStoryQuota;
+}
+
 /** Canonical heartbeat body; the server still accepts the old `station`/`view`/`group` names from stale tabs. */
 export interface PresencePayload {
   client_id: string;
@@ -212,6 +240,9 @@ export const radioApi = {
     ...(topic ? { topic } : {}),
     ...(sourceUrl ? { source_url: sourceUrl } : {}),
   }),
+  // --- "Bajka na dobranoc" (kids stations) ---
+  kidsStory: (body: KidsStoryBody) => postJson<KidsStoryManifest>('/radio-api/kids/story', body),
+  kidsQuota: () => request<KidsStoryQuota>('/radio-api/kids/quota'),
   myPodcasts: async () => (await request<{ podcasts: PodcastListItem[] }>('/radio-api/plus/podcasts')).podcasts,
   /** Host jingles and chatter for a station; null when the endpoint is missing or fails. */
   hostClips: async (stationId: string): Promise<HostClips | null> => {

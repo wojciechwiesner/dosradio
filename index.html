@@ -41,6 +41,8 @@
   <link rel="stylesheet" href="/src/ui/dosradio.css" />
   <link rel="stylesheet" href="/src/ui/ambient.css" />
   <link rel="stylesheet" href="/src/ui/shuffle.css" />
+  <link rel="stylesheet" href="/src/ui/idleMode.css" />
+  <link rel="stylesheet" href="/src/ui/oneHand.css" />
 </head>
 <body>
   <a class="skip-link" href="#play">Przejdź do odtwarzacza</a>
@@ -171,6 +173,9 @@
         <button type="button" class="shuffle-btn" id="shuffleBtn" title="Wylosuj stację. Na telefonie możesz też potrząsnąć"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/></svg><span>Losuj stację</span></button></div>
       <div class="group-filter-bar" id="groupFilterBar" role="tablist" aria-label="Grupy muzyczne"></div>
       <div class="stations" id="stations"></div>
+      <!-- kids: "Bajka na dobranoc" card, filled by src/ui/kidsStory.ts -->
+      <section id="kidsStory" aria-labelledby="kidsStoryHead" hidden></section>
+      <!-- /kids -->
     </section>
 
     <section class="section" aria-labelledby="queueHead">

@@ -59,6 +59,7 @@ from .social_api import build_social_router
 from .comments import CommentService, build_comments_router
 from .custom_radios import resolve_actor_key
 from .news import story_headline
+from .kids_story import KidsStoryService, build_kids_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("dosradio")
@@ -91,6 +92,7 @@ recorder = StationRecorder(
 mood_recorder = MoodRecorder(settings.gemini_api_key)
 podcasts = PodcastService(gemini, settings.data_dir / "podcasts", archives)
 podcast_quota = PodcastQuota(db)  # one daily limit shared by the Plus panel and website links
+kids_stories = KidsStoryService(gemini, settings.data_dir / "kids_stories")  # "Bajka na dobranoc"
 personal = PersonalNews(db, news)
 news.on_personal_refresh = personal.refresh_all
 weather = WeatherService()
@@ -271,6 +273,9 @@ app.include_router(build_voice_router(
     require_access, news, gemini, settings.data_dir / "audio" / "voice", weather,
 ))
 app.include_router(build_aired_router(db))
+app.include_router(build_kids_router(
+    access=access, db=db, service=kids_stories, quota=podcast_quota, require_access=require_access,
+))
 
 
 @app.get("/radio-api/health")

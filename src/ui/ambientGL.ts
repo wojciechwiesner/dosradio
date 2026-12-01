@@ -11,6 +11,10 @@ import {
   renderScale,
   SceneFader,
   SectionDetector,
+  BOOST_KICK_GAIN,
+  BOOST_REDUCED,
+  blendTint,
+  stepBoost,
   variantForStation,
   type AudioFrame,
   type HostRole,
@@ -23,11 +27,22 @@ export interface AmbientAudioSource {
   getVoiceLevel(): number;
 }
 
+export interface AmbientFrameInfo {
+  kick: number;
+  level: number;
+  /** Scene tint, RGB 0-1. */
+  tint: [number, number, number];
+}
+
 export interface AmbientGL {
   /** Mood + per-station look. `stationId` picks the variant so two stations sharing a mood still differ. */
   setScene(scene: SceneId, stationId?: string): void;
   setPlayerState(state: 'idle' | 'loading' | 'playing' | 'paused'): void;
   setHost(speaking: boolean, role: HostRole): void;
+  /** Lean-back: eases the `boost` uniform 0 -> 1 over 1.6 s (and back over 0.5 s). */
+  setLeanBack(on: boolean): void;
+  /** Per-frame audio + scene tint for CSS glow; called only while set. */
+  setFrameListener(listener: ((f: AmbientFrameInfo) => void) | null): void;
   destroy(): void;
 }
 
@@ -43,7 +58,7 @@ export interface AmbiDebug {
 
 const SPECTRUM_BINS = 256;
 const STATIC_TIME_S = 14;
-const UNIFORMS = ['r', 't', 'sa', 'sb', 'va', 'vb', 'mx', 'kick', 'level', 'bass', 'voice', 'host', 'shimmer'] as const;
+const UNIFORMS = ['r', 't', 'sa', 'sb', 'va', 'vb', 'mx', 'kick', 'level', 'bass', 'voice', 'host', 'shimmer', 'boost'] as const;
 const sceneIndex = (id: SceneId): number => Math.max(0, SCENE_ORDER.indexOf(id));
 
 function compile(gl: WebGLRenderingContext, type: number, src: string): WebGLShader | null {
@@ -111,6 +126,9 @@ export function createAmbientGL(audio: AmbientAudioSource, onLost?: () => void):
   let forced = false;
   let dead = false;
   let debugSpeaking: boolean | null = null;
+  let boost = 0;
+  let boostTarget = 0;
+  let frameListener: ((f: AmbientFrameInfo) => void) | null = null;
 
   const debug: AmbiDebug = { scene: null, variant: null, speaking: null, voice: null, kick: null, level: null };
 
@@ -132,7 +150,8 @@ export function createAmbientGL(audio: AmbientAudioSource, onLost?: () => void):
     g.uniform1f(loc.va, fader.from.variant);
     g.uniform1f(loc.vb, fader.to.variant);
     g.uniform1f(loc.mx, fader.mix);
-    g.uniform1f(loc.kick, frame.kick);
+    g.uniform1f(loc.kick, Math.min(1, frame.kick * (1 + BOOST_KICK_GAIN * boost)));
+    g.uniform1f(loc.boost, boost);
     g.uniform1f(loc.level, frame.level);
     g.uniform1f(loc.bass, frame.bass);
     g.uniform1f(loc.voice, frame.voice);
@@ -150,7 +169,7 @@ export function createAmbientGL(audio: AmbientAudioSource, onLost?: () => void):
   }
 
   function transitioning(): boolean {
-    return !fader.settled || !host.settled;
+    return !fader.settled || !host.settled || boost !== boostTarget;
   }
 
   function tick(now: number): void {
@@ -165,6 +184,7 @@ export function createAmbientGL(audio: AmbientAudioSource, onLost?: () => void):
     clock += dt;
     fader.update(dt);
     host.update(dt);
+    boost = stepBoost(boost, boostTarget, dt);
     readAudio(dt);
     // A breakdown, drop or the next track in the mix: fade to another look of the same mood.
     if (playing && host.presence < 0.01 && !debug.scene && sections.update(frame, dt)) {
@@ -173,6 +193,7 @@ export function createAmbientGL(audio: AmbientAudioSource, onLost?: () => void):
       fader.set({ scene: cur.scene, variant: nextVariant(cur.variant) });
     }
     draw();
+    frameListener?.({ kick: frame.kick, level: frame.level, tint: blendTint(sceneIndex(fader.from.scene), sceneIndex(fader.to.scene), fader.mix) });
     const gate = {
       hidden: document.hidden,
       reduced: motion.matches,
@@ -189,6 +210,7 @@ export function createAmbientGL(audio: AmbientAudioSource, onLost?: () => void):
     if (motion.matches) {
       fader.snap();
       host.snap();
+      boost = boostTarget * BOOST_REDUCED;
       frame = { bass: 0, kick: 0, level: 0, voice: debug.voice ?? 0 };
       clock = STATIC_TIME_S;
       draw();
@@ -219,6 +241,13 @@ export function createAmbientGL(audio: AmbientAudioSource, onLost?: () => void):
       if (speaking) sections.reset(); // ducked music under the host is not a section change
       wake();
     },
+    setLeanBack(on) {
+      boostTarget = on ? 1 : 0;
+      wake();
+    },
+    setFrameListener(listener) {
+      frameListener = listener;
+    },
     destroy() {
       dead = true;
       cancelAnimationFrame(raf);
@@ -245,6 +274,8 @@ export function createAmbientGL(audio: AmbientAudioSource, onLost?: () => void):
       get fade() {
         return { from: { ...fader.from }, to: { ...fader.to }, mix: fader.mix, settled: fader.settled, variantShifts };
       },
+      /** Read-only: the current lean-back `boost` uniform value (0-1). */
+      get boost(): number { return boost; },
       get scene(): SceneId | null { return debug.scene; },
       set scene(v: SceneId | null) {
         debug.scene = v;
@@ -270,7 +301,7 @@ export function createAmbientGL(audio: AmbientAudioSource, onLost?: () => void):
       set kick(v: number | null) { debug.kick = v; force(); },
       get level(): number | null { return debug.level; },
       set level(v: number | null) { debug.level = v; force(); },
-    } satisfies AmbiDebug & { readonly live: unknown; readonly fade: unknown };
+    } satisfies AmbiDebug & { readonly live: unknown; readonly fade: unknown; readonly boost: number };
     (window as unknown as { __ambiDebug: typeof exposed }).__ambiDebug = exposed;
   }
 

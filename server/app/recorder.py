@@ -161,8 +161,10 @@ STATION_SPECS: dict[str, dict] = {
 }
 
 from .catalog_extra import EXTRA_RECORDER_SPECS  # noqa: E402
+from .kids import KIDS_RECORDER_SPECS, negative_prompt_for  # noqa: E402
 
 STATION_SPECS.update(EXTRA_RECORDER_SPECS)
+STATION_SPECS.update(KIDS_RECORDER_SPECS)  # "Dla dzieci": gentle instrumental, own negative prompt
 
 
 def session_temperature() -> float:
@@ -263,7 +265,7 @@ class StationRecorder:
             prompts = [{"text": spec["prompt"], "weight": 1.3}]
             if spec.get("blend"):
                 prompts.append({"text": spec["blend"], "weight": 0.9})
-            prompts.append({"text": "vocals, singing, harsh noise, distortion", "weight": 0.25})
+            prompts.append({"text": negative_prompt_for(station_id, spec), "weight": 0.25})
             await ws.send(json.dumps({"clientContent": {"weightedPrompts": prompts}}))
             await ws.send(json.dumps({"musicGenerationConfig": {
                 "bpm": spec["bpm"],

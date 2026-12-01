@@ -1,0 +1,70 @@
+{
+  "job": "ambi-kids",
+  "branch": "ow/ambi-kids",
+  "summary": "Kids group 'Dla dzieci' (3 gentle instrumental stations, kid-safe host Zosia, no news/ads/comment readouts) and the 'Bajka na dobranoc' generator (POST /radio-api/kids/story, cached, moderated, quota 1 free / 5 Plus) with a Classic story card, lullaby bed and 60 s sleep fade.",
+  "endpoints": [
+    "POST /radio-api/kids/story",
+    "GET /radio-api/kids/quota",
+    "GET /radio-api/kids/story/{id}",
+    "GET /radio-api/kids/story/{id}/{part}.wav"
+  ],
+  "changed_files": [
+    "CHANGELOG.md",
+    "index.html",
+    "result.json",
+    "server/app/catalog.py",
+    "server/app/comments.py",
+    "server/app/hosts.py",
+    "server/app/kids.py",
+    "server/app/kids_hosts.py",
+    "server/app/kids_story.py",
+    "server/app/main.py",
+    "server/app/podcast_quota.py",
+    "server/app/recorder.py",
+    "server/app/spots.py",
+    "server/app/voice_routes.py",
+    "server/tests/test_admin_catalog_ramowka.py",
+    "server/tests/test_kids.py",
+    "src/radio/kidsStations.ts",
+    "src/radio/kidsStory.ts",
+    "src/radio/liveLyria.ts",
+    "src/radio/publicRadioEngine.ts",
+    "src/radio/radioApi.ts",
+    "src/radio/stations.ts",
+    "src/ui/ambientLogic.ts",
+    "src/ui/dosradio.ts",
+    "src/ui/kidsStory.css",
+    "src/ui/kidsStory.ts",
+    "src/ui/plus.ts",
+    "tests/catalogAndRamowka.test.ts",
+    "tests/kids.test.ts",
+    "tests/kidsEngine.test.ts",
+    "tests/radio.test.ts"
+  ],
+  "tests": {
+    "frontend": {
+      "command": "npm run test",
+      "passed": 234,
+      "baseline": 217
+    },
+    "backend": {
+      "command": "server/.venv-t/bin/python -m pytest -q",
+      "passed": 403,
+      "baseline": 373
+    },
+    "tsc": "npx tsc --noEmit -p tsconfig.json: exit 0",
+    "build": "npm run build: exit 0"
+  },
+  "real_generation_exercised": false,
+  "real_run_note": "No Gemini key in the environment; the only local mechanism is sourcing server/.env, which the rules forbid reading. The real FastAPI app ran on 127.0.0.1:3029 with a scratch data dir and Gemini chat/TTS replaced by a local mock (fixed story JSON, sine-tone WAV). Verified live: catalog lists the kids group, free quota 1 then 429, normalized replay 200, unsafe idea 422, WAV parts served, spots skipped on kids stations, child name absent from the API log. Browser flow through vite: writing -> reading -> limit error with retry on desktop and 390x844, no page errors, no emoji, no links in the card.",
+  "screenshots": [
+    "/home/vizi/Desktop/projects/files/ambiradio/design-audit/impl/kids/kids-group-desktop.png",
+    "/home/vizi/Desktop/projects/files/ambiradio/design-audit/impl/kids/kids-group-mobile-390x844.png",
+    "/home/vizi/Desktop/projects/files/ambiradio/design-audit/impl/kids/story-card-desktop.png",
+    "/home/vizi/Desktop/projects/files/ambiradio/design-audit/impl/kids/story-card-error-desktop.png",
+    "/home/vizi/Desktop/projects/files/ambiradio/design-audit/impl/kids/story-card-error-mobile-390x844.png",
+    "/home/vizi/Desktop/projects/files/ambiradio/design-audit/impl/kids/story-card-mobile-390x844.png",
+    "/home/vizi/Desktop/projects/files/ambiradio/design-audit/impl/kids/story-card-reading-desktop.png",
+    "/home/vizi/Desktop/projects/files/ambiradio/design-audit/impl/kids/story-card-reading-mobile-390x844.png"
+  ]
+}

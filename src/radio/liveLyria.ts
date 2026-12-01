@@ -21,7 +21,7 @@ export function createLyriaHelper(musicBus: AudioNode): LiveMusicHelper {
 export async function applyStationToHelper(helper: LiveMusicHelper, station: Station): Promise<void> {
   const prompts = new Map<string, Prompt>([
     ['mood', { promptId: 'mood', text: station.prompt, weight: 1.3, cc: 0, color: '#888' }],
-    ['neg', { promptId: 'neg', text: NEGATIVE_PROMPT, weight: 0.25, cc: 0, color: '#444' }],
+    ['neg', { promptId: 'neg', text: station.negative ?? NEGATIVE_PROMPT, weight: 0.25, cc: 0, color: '#444' }],
   ]);
   const config = {
     bpm: station.bpm,

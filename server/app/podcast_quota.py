@@ -68,13 +68,23 @@ class PodcastQuota:
         """Take today's slot. Returns a reservation id (0 = unlimited, nothing stored), None when over the limit."""
         if self.is_unlimited(actor_key):
             return 0
+        return self.reserve_counted(actor_key, DAILY_PODCAST_LIMIT)
+
+    def used_today(self, actor_key: str) -> int:
+        with self.db.connect() as conn:
+            return int(conn.execute(
+                "SELECT COUNT(*) FROM podcast_quota_uses WHERE actor_key = ? AND day = ?", (actor_key, self.day_key())
+            ).fetchone()[0])
+
+    def reserve_counted(self, actor_key: str, limit: int) -> int | None:
+        """Take one of `limit` slots for today (no unlimited bypass). None when all are used."""
         day = self.day_key()
         with self.db.connect() as conn:
             conn.execute("BEGIN IMMEDIATE")  # check + insert atomically across concurrent requests
             used = conn.execute(
                 "SELECT COUNT(*) FROM podcast_quota_uses WHERE actor_key = ? AND day = ?", (actor_key, day)
             ).fetchone()[0]
-            if used >= DAILY_PODCAST_LIMIT:
+            if used >= limit:
                 return None
             cursor = conn.execute(
                 "INSERT INTO podcast_quota_uses (actor_key, day, created_at) VALUES (?, ?, ?)",

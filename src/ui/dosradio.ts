@@ -48,6 +48,14 @@ import { wireClassicSocialStudio } from './socialCreatorStudio';
 import { classicShortcut, stepStation } from './keyboard';
 import { startPlaybackFlow } from './playbackGate';
 import { initShuffle } from './shuffle';
+// kids: "Bajka na dobranoc"
+import { initKidsStory, type KidsStoryCard } from './kidsStory';
+import { shouldShowStoryCard } from '../radio/kidsStory';
+import { LULLABY_STATION_ID } from '../radio/kidsStations';
+// /kids
+import { initIdleMode } from './idleModeBind';
+import { initOneHand } from './oneHand';
+import { neighbourIndex } from './oneHandGestures';
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const element = document.getElementById(id);
@@ -218,6 +226,7 @@ function renderStations(): void {
 
   container.replaceChildren(...cards);
   updateNowPlayingHeader();
+  kidsCard?.setVisible(shouldShowStoryCard(prefs.activeGroup, stationById(prefs.station))); // kids
 }
 
 function renderCategories(): void {
@@ -303,6 +312,8 @@ function renderAccess(): void {
 }
 
 let ambient: AmbientGL | null = null;
+let idleMode: ReturnType<typeof initIdleMode> | null = null; // lean-back (idleMode.ts)
+let kidsCard: KidsStoryCard | null = null; // kids
 let hostCaption: ReturnType<typeof createHostLiveCaption> | null = null;
 
 // --- engine --------------------------------------------------------------------
@@ -316,6 +327,7 @@ const engine = new PublicRadioEngine(stationById(prefs.station), prefs.categorie
     if (state === 'playing') setTimeout(sendPresenceHeartbeat, 0); // count the listener now, not a minute later
     if (state === 'idle' || state === 'paused') hideStartNotice();
     ambient?.setPlayerState(state);
+    idleMode?.setPlaying(state === 'playing');
   },
   onStatus: (text) => setStatus(text),
   onMusicAudible: () => hideStartNotice(),
@@ -770,6 +782,21 @@ initPlus({
 });
 initProgrammeLine($('inProgramme'), engine.pillQueue);
 
+// --- kids: "Bajka na dobranoc" over the Usypianki bed ---------------------------------
+kidsCard = initKidsStory($('kidsStory'), {
+  onStatus: (text, isError) => setStatus(text, isError),
+  playLullabyBed: async () => {
+    if (prefs.station !== LULLABY_STATION_ID) await chooseStation(stationById(LULLABY_STATION_ID));
+    if (!engine.isPlaying) await togglePlay();
+  },
+  setVoiceBed: async (active, keepLock = active) => engine.setExternalVoiceBed(active, keepLock),
+  getVolume: () => prefs.volume,
+  setVolume: (value) => engine.setVolume(value),
+  stopRadio: () => { if (engine.isPlaying) engine.stop(); },
+});
+kidsCard.setVisible(shouldShowStoryCard(prefs.activeGroup, stationById(prefs.station)));
+// /kids
+
 // --- mood composer ---------------------------------------------------------------
 const moodForm = $<HTMLFormElement>('moodForm');
 const moodInput = $<HTMLInputElement>('moodInput');
@@ -1076,6 +1103,31 @@ wireClassicDedications(
 );
 wireClassicComments(engine, setStatus);
 initShuffle({ currentStationId: () => prefs.station, isPlaying: () => engine.isPlaying, chooseStation, togglePlay });
+idleMode = initIdleMode(() => ambient);
+// One-hand mobile layout (oneHand.ts): prev/next follows the playing group, else the station order.
+async function stepPlayableStation(step: 1 | -1): Promise<void> {
+  const groupId = prefs.playGroup;
+  const list = groupId ? stationsForGroup(groupId) : getActiveStations().filter((s) => s.enabled !== false);
+  const index = neighbourIndex(list.length, list.findIndex((s) => s.id === prefs.station), step);
+  if (index < 0) return;
+  const target = list[index];
+  if (!groupId) { await chooseStation(target); return; }
+  prefs.station = target.id;
+  prefs.blend = null;
+  savePrefs();
+  renderStations();
+  bgAudio.updateMetadata(target.name, `AmbiRadio · ${groupById(groupId)?.name ?? ''}`, target.host);
+  try { await engine.setGroup(groupId, target); } catch (error) { setStatus((error as Error).message, true); }
+}
+initOneHand({
+  currentStationId: () => prefs.station,
+  currentGroupId: () => prefs.playGroup ?? null,
+  isPlaying: () => engine.isPlaying,
+  chooseStation,
+  chooseGroup,
+  togglePlay,
+  stepStation: stepPlayableStation,
+});
 wireClassicSocialStudio(
   engine,
   (sid) => {

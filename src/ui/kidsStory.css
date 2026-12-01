@@ -1,0 +1,98 @@
+/* "Bajka na dobranoc" card (Classic). Soft friendly pink of the "Dla dzieci" group, calm and readable. */
+.kids-story {
+  --kids: #f6a5c0;
+  --kids-soft: rgba(246, 165, 192, 0.12);
+  --kids-line: rgba(246, 165, 192, 0.38);
+  border: 1px solid var(--kids-line);
+  border-radius: 20px;
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(246, 165, 192, 0.14), transparent 60%),
+    radial-gradient(90% 80% at 0% 100%, rgba(150, 170, 255, 0.1), transparent 60%),
+    var(--panel, #111113);
+  padding: 24px;
+  display: grid;
+  gap: 18px;
+}
+.kids-story[hidden] { display: none; }
+
+.kids-story-head { display: flex; align-items: flex-start; gap: 14px; }
+.kids-story-icon {
+  flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center;
+  background: var(--kids-soft); color: var(--kids);
+}
+.kids-story-icon svg { width: 24px; height: 24px; }
+.kids-story-title { margin: 0; font-size: var(--fs-24, 24px); line-height: 1.15; color: var(--text, #f4f4ef); }
+.kids-story-lead { margin: 4px 0 0; color: var(--dim, #a8a8a2); font-size: var(--fs-14, 14px); }
+.kids-story-quota {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  font: 500 12px/1 var(--font-mono, monospace); color: var(--kids);
+  border: 1px solid var(--kids-line); border-radius: 999px; padding: 6px 10px;
+}
+.kids-story-quota:empty { display: none; }
+.kids-story-quota svg { width: 12px; height: 12px; }
+
+.kids-chip-group { display: grid; gap: 8px; }
+.kids-chip-label { font: 500 12px/1.2 var(--font-mono, monospace); letter-spacing: 0.04em; text-transform: uppercase; color: var(--faint, #8d8d87); }
+.kids-chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.kids-chip {
+  min-height: 44px; padding: 0 18px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line-strong, #45454b); background: var(--bg-2, #131315); color: var(--text, #f4f4ef);
+  font: 500 15px/1 var(--font-sans, sans-serif);
+  transition: background var(--dur, 0.2s) var(--ease, ease), border-color var(--dur, 0.2s) var(--ease, ease), transform 0.15s ease;
+}
+.kids-chip:hover { border-color: var(--kids); }
+.kids-chip:active { transform: scale(0.97); }
+.kids-chip.active { background: var(--kids); border-color: var(--kids); color: #1b0d13; }
+.kids-chip:focus-visible, .kids-toggle:focus-visible, .kids-input:focus-visible, .kids-select:focus-visible {
+  outline: 2px solid var(--kids); outline-offset: 2px;
+}
+
+.kids-field { display: grid; gap: 8px; max-width: 360px; }
+.kids-input, .kids-select {
+  min-height: 44px; border-radius: 12px; border: 1px solid var(--line-strong, #45454b);
+  background: var(--bg-2, #131315); color: var(--text, #f4f4ef); padding: 0 14px; font: 400 15px var(--font-sans, sans-serif);
+}
+
+.kids-lullaby { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.kids-toggle {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px 0 6px; cursor: pointer;
+  border-radius: 999px; border: 1px solid var(--line-strong, #45454b); background: var(--bg-2, #131315); color: var(--text, #f4f4ef);
+  font: 500 15px var(--font-sans, sans-serif);
+}
+.kids-toggle-knob {
+  width: 40px; height: 24px; border-radius: 999px; background: var(--bg-3, #1b1b1e); border: 1px solid var(--line-strong, #45454b);
+  position: relative; transition: background var(--dur, 0.2s) var(--ease, ease);
+}
+.kids-toggle-knob::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--dim, #a8a8a2); transition: transform var(--dur, 0.2s) var(--ease, ease), background var(--dur, 0.2s) var(--ease, ease);
+}
+.kids-toggle.on .kids-toggle-knob { background: var(--kids-soft); border-color: var(--kids); }
+.kids-toggle.on .kids-toggle-knob::after { transform: translateX(16px); background: var(--kids); }
+
+.kids-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.kids-actions .btn { min-height: 48px; display: inline-flex; align-items: center; gap: 8px; }
+.kids-actions .btn svg { width: 18px; height: 18px; }
+.kids-go.primary { background: var(--kids); border-color: var(--kids); color: #1b0d13; }
+.kids-retry[hidden] { display: none; }
+
+.kids-status { margin: 0; color: var(--dim, #a8a8a2); font-size: var(--fs-14, 14px); min-height: 1.4em; }
+.kids-status.error { color: var(--danger, #ff8a7a); }
+.kids-story[data-phase='writing'] .kids-status::before,
+.kids-story[data-phase='reading'] .kids-status::before {
+  content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%;
+  background: var(--kids); animation: kids-pulse 1.4s ease-in-out infinite;
+}
+@keyframes kids-pulse { 0%, 100% { opacity: 0.35; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.1); } }
+
+@media (max-width: 640px) {
+  .kids-story { padding: 18px; border-radius: 16px; gap: 16px; }
+  .kids-story-head { flex-wrap: wrap; }
+  .kids-story-quota { margin-left: 0; }
+  .kids-actions .btn { flex: 1 1 100%; justify-content: center; }
+  .kids-field { max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kids-chip, .kids-toggle-knob, .kids-toggle-knob::after { transition: none; }
+  .kids-story[data-phase] .kids-status::before { animation: none; }
+}
