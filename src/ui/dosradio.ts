@@ -1,5 +1,4 @@
-/** AmbiRadio Classic page: entry split, stations, news topics, start wizard, 6 h trial, registration. */
-import { changeVersionLink, initEntry } from './entrySplit';
+/** AmbiRadio Classic: stations, news topics, start wizard, 6 h trial, registration. */
 import { PublicRadioEngine, type HostMode } from '../radio/publicRadioEngine';
 import { airedRemote, radioApi, type AccessState } from '../radio/radioApi';
 import { availableCategories, categoryLabel, sanitizeCategories, type NewsCategory, type QueuedStory } from '../radio/newsQueue';
@@ -28,12 +27,10 @@ import {
   markOnboarded,
   nextGenreChoice,
   programmeOptions,
-  resolveInitialView,
   sanitizeDayTopic,
   savePrefs as persistPrefs,
   saveViewPref,
   type OnboardingChoice,
-  type ViewMode,
 } from './prefs';
 import { initUpcoming } from './upcoming';
 import { initRamowkaSettings } from './ramowkaSettings';
@@ -63,10 +60,11 @@ const $ = <T extends HTMLElement>(id: string): T => {
   return element as T;
 };
 
-// First visit: Classic | Orbita split; a saved Orbita choice leaves for /orbita.html right away.
-const leavingForOrbita = initEntry(localStorage, window.location.search, (version) => {
-  if (version === 'classic') saveViewPref(localStorage, 'classic'); // no embedded Orbita on the next load
-});
+// Classic is the only public player. Clear legacy UI choices on every entry.
+try {
+  localStorage.setItem('dosradio.ui.version', 'classic');
+  saveViewPref(localStorage, 'classic');
+} catch { /* storage may be blocked */ }
 
 const PLAY_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
 const PAUSE_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
@@ -914,83 +912,10 @@ autoRamowkaBtn.addEventListener('click', () => {
   );
 });
 
-// --- View Switcher (Klasyczny <-> Orbita 3D) ------------------------------------
-const viewClassicBtn = $<HTMLButtonElement>('viewClassicBtn');
-const viewOrbitaBtn = $<HTMLButtonElement>('viewOrbitaBtn');
-const orbitaShell = $('orbitaShell');
-const orbitaFrame = $<HTMLIFrameElement>('orbitaFrame');
-let currentView: ViewMode = resolveInitialView(localStorage, window.location.search);
-let orbitaLoaded = false;
-
-function renderViewButtons(view: ViewMode): void {
-  const isOrbita = view === 'orbita';
-  viewClassicBtn.classList.toggle('active', !isOrbita);
-  viewClassicBtn.setAttribute('aria-pressed', String(!isOrbita));
-  viewOrbitaBtn.classList.toggle('active', isOrbita);
-  viewOrbitaBtn.setAttribute('aria-pressed', String(isOrbita));
-}
-
-function switchView(view: ViewMode): void {
-  currentView = view;
-  saveViewPref(localStorage, view);
-  renderViewButtons(view);
-
-  if (view === 'orbita') {
-    const wasPlaying = engine.isPlaying;
-    orbitaShell.hidden = false;
-    if (!orbitaLoaded) {
-      orbitaLoaded = true;
-      const fwd = new URLSearchParams(window.location.search);
-      fwd.set('embed', '1');
-      orbitaFrame.src = `/orbita.html?${fwd.toString()}`;
-      orbitaFrame.addEventListener(
-        'load',
-        () => {
-          orbitaFrame.contentWindow?.postMessage(
-            {
-              type: 'dosradio:activate-orbita',
-              wasPlaying,
-              station: prefs.station,
-              playGroup: prefs.playGroup ?? null,
-              autoRamowka: Boolean(prefs.autoRamowka),
-            },
-            '*',
-          );
-          if (wasPlaying) engine.stop();
-        },
-        { once: true },
-      );
-    } else {
-      orbitaFrame.contentWindow?.postMessage(
-        {
-          type: 'dosradio:activate-orbita',
-          wasPlaying,
-          station: prefs.station,
-          playGroup: prefs.playGroup ?? null,
-          autoRamowka: Boolean(prefs.autoRamowka),
-        },
-        '*',
-      );
-      if (wasPlaying) engine.stop();
-    }
-  } else {
-    orbitaShell.hidden = true;
-    orbitaFrame.contentWindow?.postMessage({ type: 'dosradio:suspend-orbita' }, '*');
-    prefs = loadPrefs(localStorage);
-    renderStations();
-    renderCategories();
-    showInterval();
-    void syncRamowkaState();
-  }
-}
-
-viewClassicBtn.addEventListener('click', () => switchView('classic'));
-viewOrbitaBtn.addEventListener('click', () => switchView('orbita'));
-
 // --- Keyboard: Space = play/pause, ArrowLeft/ArrowRight = previous/next station ----
 const DIALOG_SELECTOR = '.modal.open, #dos-dedicate-overlay, .drplus-overlay, #dos-soc-overlay.open';
 document.addEventListener('keydown', (event) => {
-  const blocked = currentView !== 'classic' || Boolean(document.querySelector(DIALOG_SELECTOR));
+  const blocked = Boolean(document.querySelector(DIALOG_SELECTOR));
   const action = classicShortcut(event, blocked);
   if (!action) return;
   event.preventDefault();
@@ -1001,39 +926,6 @@ document.addEventListener('keydown', (event) => {
   const station = stationById(nextId);
   setStatus(`Stacja: ${station.name}`);
   void chooseStation(station);
-});
-
-window.addEventListener('message', (ev) => {
-  const data = ev.data as {
-    type?: string;
-    view?: ViewMode;
-    wasPlaying?: boolean;
-    station?: string;
-    playGroup?: MusicGroupId | null;
-    autoRamowka?: boolean;
-  } | null;
-  if (!data || typeof data.type !== 'string') return;
-  if (data.type === 'dosradio:orbita-audio-started') {
-    if (engine.isPlaying) engine.stop();
-  } else if (data.type === 'dosradio:switch-view') {
-    const targetView: ViewMode = data.view === 'orbita' ? 'orbita' : 'classic';
-    prefs = loadPrefs(localStorage);
-    if (typeof data.station === 'string') prefs.station = stationById(data.station).id;
-    if (data.playGroup !== undefined) prefs.playGroup = data.playGroup;
-    if (typeof data.autoRamowka === 'boolean') prefs.autoRamowka = data.autoRamowka;
-    savePrefs();
-    switchView(targetView);
-    if (targetView === 'classic') {
-      if (prefs.playGroup) {
-        void engine.setGroup(prefs.playGroup, stationById(prefs.station));
-      } else {
-        void engine.setStation(stationById(prefs.station));
-      }
-      if (data.wasPlaying && !engine.isPlaying) {
-        void startPlayback();
-      }
-    }
-  }
 });
 
 // --- Dynamic Catalog Sync & Presence Heartbeat ----------------------------------
@@ -1061,7 +953,7 @@ function getClientId(): string {
 
 function sendPresenceHeartbeat(): void {
   // Hidden tabs do not count as listening rooms; visibilitychange sends one beat on return.
-  if (!engine.isPlaying || currentView !== 'classic' || document.hidden) return;
+  if (!engine.isPlaying || document.hidden) return;
   void radioApi.presence({
     client_id: getClientId(),
     station_id: prefs.station,
@@ -1073,7 +965,7 @@ function sendPresenceHeartbeat(): void {
 
 setInterval(() => {
   sendPresenceHeartbeat();
-  if (prefs.autoRamowka && currentView === 'classic') {
+  if (prefs.autoRamowka) {
     void syncRamowkaState();
   }
 }, 60_000);
@@ -1081,7 +973,6 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) sendPresenceHeartbeat();
 });
 
-document.querySelector('footer')?.append(changeVersionLink());
 
 renderStations();
 renderCategories();
@@ -1142,13 +1033,10 @@ wireClassicSocialStudio(
 );
 void syncCatalogFromServer();
 void syncRamowkaState();
-if (currentView === 'orbita') {
-  switchView('orbita');
-}
 
 // Register PWA service worker
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 
-if (!leavingForOrbita) refreshAccess().catch((error) => setStatus(`Serwer radia niedostępny: ${(error as Error).message}`, true));
+refreshAccess().catch((error) => setStatus(`Serwer radia niedostępny: ${(error as Error).message}`, true));

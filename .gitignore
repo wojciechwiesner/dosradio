@@ -10,3 +10,6 @@ __pycache__/
 .DS_Store
 .planning/orchestration/waves/
 .venv-t/
+
+# Local-only archived Orbita preview
+/orbita/preview.html

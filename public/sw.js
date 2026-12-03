@@ -1,9 +1,8 @@
 // AmbiRadio PWA Service Worker — installable shell & network-first HTML
-const CACHE_NAME = 'dosradio-shell-v5'; // v5: AmbiRadio rebrand
+const CACHE_NAME = 'dosradio-shell-v6'; // v6: Classic only; discard cached Orbita UI
 const ASSETS = [
   '/',
   '/index.html',
-  '/orbita.html',
   '/manifest.webmanifest',
   '/icon-192.png',
   '/icon-512.png',
@@ -29,7 +28,10 @@ self.addEventListener('fetch', (event) => {
     event.request.method !== 'GET' ||
     url.pathname.startsWith('/radio-api/') ||
     url.pathname.startsWith('/radio-ws/') ||
-    url.pathname === '/admin.html'
+    url.pathname === '/admin.html' ||
+    url.pathname === '/orbita.html' ||
+    url.pathname === '/auth-link.html' ||
+    url.searchParams.has('verify')
   ) {
     return;
   }
@@ -41,7 +43,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((c) => c.put(event.request, clone)).catch(() => {});
           return resp;
         })
-        .catch(() => caches.match(url.pathname === '/orbita.html' ? '/orbita.html' : '/index.html'))
+        .catch(() => caches.match('/index.html'))
     );
     return;
   }
