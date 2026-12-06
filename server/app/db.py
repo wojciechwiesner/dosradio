@@ -33,6 +33,19 @@ CREATE TABLE IF NOT EXISTS sessions (
     user_id INTEGER NOT NULL REFERENCES users(id),
     created_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS auth_challenges (
+    browser_hash TEXT PRIMARY KEY,
+    email TEXT NOT NULL,
+    ip_hash TEXT NOT NULL,
+    code_hash TEXT NOT NULL,
+    link_hash TEXT NOT NULL,
+    created_at REAL NOT NULL,
+    expires_at REAL NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    used INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS auth_challenges_email_time ON auth_challenges(email, created_at);
+CREATE INDEX IF NOT EXISTS auth_challenges_ip_time ON auth_challenges(ip_hash, created_at);
 CREATE TABLE IF NOT EXISTS trials (
     key TEXT PRIMARY KEY,          -- 'ip:<hash>' or 'anon:<id>'
     started_at REAL NOT NULL
@@ -129,7 +142,7 @@ class Database:
     def set_email_verification(self, user_id: int, token_hash: str, expires_at: float) -> None:
         with self.connect() as conn:
             conn.execute(
-                "UPDATE users SET email_verified = 0, verify_token_hash = ?, verify_expires = ? WHERE id = ?",
+                "UPDATE users SET email_verified = 0, verify_token_hash = ?, verify_expires = ? WHERE id = ? AND email_verified = 0",
                 (token_hash, expires_at, user_id),
             )
 
@@ -166,8 +179,8 @@ class Database:
     def user_for_session(self, token_hash: str) -> sqlite3.Row | None:
         with self.connect() as conn:
             return conn.execute(
-                "SELECT users.* FROM sessions JOIN users ON users.id = sessions.user_id WHERE token_hash = ?",
-                (token_hash,),
+                "SELECT users.* FROM sessions JOIN users ON users.id = sessions.user_id WHERE token_hash = ? AND sessions.created_at > ?",
+                (token_hash, time.time() - 180 * SECONDS_PER_DAY),
             ).fetchone()
 
     def delete_session(self, token_hash: str) -> None:

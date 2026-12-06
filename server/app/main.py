@@ -166,7 +166,10 @@ async def device_cors(request: Request, call_next):
     return response
 
 
+from .connect_auth import build_connect_router
+
 app.include_router(build_router(access))
+app.include_router(build_connect_router(access))
 app.include_router(build_plus_router(access, db, news, podcasts, personal, quota=podcast_quota))
 app.include_router(build_host_clips_router(gemini.speak, static_audio_dir))
 app.include_router(build_orbita_voice_router(gemini.speak, static_audio_dir))

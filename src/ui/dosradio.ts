@@ -575,9 +575,80 @@ async function toggleCategory(id: NewsCategory): Promise<void> {
 
 // --- auth modal ----------------------------------------------------------------
 const modal = $('authModal');
+let emailAuthAvailable = false;
+let emailChallenge = false;
+let authViewVersion = 0;
+const emailAddress = $<HTMLInputElement>('emailAuthAddress');
+const emailCode = $<HTMLInputElement>('emailAuthCode');
+const emailSubmit = $<HTMLButtonElement>('emailAuthSubmit');
+const emailForm = $<HTMLFormElement>('emailAuthForm');
 
-function openAuth(mode: 'register' | 'login', trialEnded = false): void {
+function showEmailAuth(): void {
+  emailChallenge = false;
+  emailAddress.readOnly = false;
+  emailCode.value = '';
+  emailCode.hidden = true;
+  emailCode.disabled = true;
+  emailCode.required = false;
+  $('emailAuthStatus').textContent = '';
+  $('emailAuthReset').hidden = true;
+  emailSubmit.textContent = 'Wyślij kod logowania';
+  emailForm.hidden = false;
+  $('authForm').hidden = true;
+  $('authSwitch').hidden = true;
+  $('authTitle').textContent = 'Słuchaj bez ograniczeń';
+  $('authLead').textContent = 'Zaloguj się lub utwórz konto. Wystarczy e-mail, bez hasła.';
+  $('perks').hidden = false;
+  emailAddress.focus();
+}
+
+async function loadAuthMethods(version: number): Promise<void> {
+  try {
+    const methods = await radioApi.authMethods();
+    emailAuthAvailable = methods.email;
+    if (version === authViewVersion && modal.classList.contains('open') && methods.email) showEmailAuth();
+  } catch { /* Older backend or network failure: keep the legacy form. */ }
+}
+
+emailForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const version = authViewVersion;
+  emailSubmit.disabled = true;
+  $('emailAuthStatus').textContent = '';
+  try {
+    if (!emailChallenge) {
+      await radioApi.startEmailAuth(emailAddress.value.trim());
+      if (version !== authViewVersion || !modal.classList.contains('open')) return;
+      emailChallenge = true;
+      emailAddress.readOnly = true;
+      emailCode.hidden = false;
+      emailCode.disabled = false;
+      emailCode.required = true;
+      $('emailAuthReset').hidden = false;
+      emailSubmit.textContent = 'Potwierdź kod';
+      $('emailAuthStatus').textContent = 'Sprawdź skrzynkę. Kod i link są ważne 10 minut.';
+      emailCode.focus();
+      return;
+    }
+    await radioApi.redeemEmailAuth(emailCode.value.trim());
+    if (version !== authViewVersion) return;
+    modal.classList.remove('open');
+    await refreshAccess();
+    setStatus('Gotowe. Słuchasz bez limitu.');
+    // Do not tear down music or force playback if the browser blocks autoplay.
+    if (!engine.isPlaying) setStatus('Gotowe. Naciśnij Play, aby słuchać.');
+  } catch (error) {
+    if (version === authViewVersion) $('emailAuthStatus').textContent = (error as Error).message;
+  } finally { emailSubmit.disabled = false; }
+});
+$('emailAuthReset').addEventListener('click', () => { authViewVersion++; showEmailAuth(); });
+$('passwordFallback').addEventListener('click', () => openAuth('login', false, true));
+
+function openAuth(mode: 'register' | 'login', trialEnded = false, legacy = false): void {
+  const version = ++authViewVersion;
   authMode = mode;
+  emailForm.hidden = true;
+  $('authSwitch').hidden = false;
   $('authTitle').textContent = mode === 'register' ? (trialEnded ? 'Słuchaj AmbiRadio dalej za darmo' : 'Załóż darmowe konto AmbiRadio') : 'Zaloguj się';
   $('authLead').textContent = mode === 'register'
     ? (trialEnded
@@ -594,9 +665,13 @@ function openAuth(mode: 'register' | 'login', trialEnded = false): void {
   $('authForm').hidden = false;
   modal.classList.add('open');
   $<HTMLInputElement>('authEmail').focus();
+  if (!legacy) {
+    if (emailAuthAvailable) showEmailAuth();
+    else void loadAuthMethods(version);
+  }
 }
 
-$('toLogin').addEventListener('click', () => openAuth(authMode === 'register' ? 'login' : 'register'));
+$('toLogin').addEventListener('click', () => openAuth(authMode === 'register' ? 'login' : 'register', false, true));
 modal.addEventListener('click', (event) => { if (event.target === modal) modal.classList.remove('open'); });
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape') modal.classList.remove('open'); });
 
@@ -970,7 +1045,14 @@ setInterval(() => {
   }
 }, 60_000);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) sendPresenceHeartbeat();
+  if (!document.hidden) {
+    sendPresenceHeartbeat();
+    if (!access?.registered || access.email_verified === false) {
+      void refreshAccess().then(() => {
+        if (access?.registered && access.email_verified) modal.classList.remove('open');
+      }).catch(() => undefined);
+    }
+  }
 });
 
 

@@ -171,7 +171,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     try {
       const body = (await response.json()) as { detail?: unknown };
       if (typeof body.detail === 'string') detail = body.detail;
-      else if (Array.isArray(body.detail)) detail = 'Sprawdź e-mail i hasło (min. 8 znaków).';
+      else if (Array.isArray(body.detail)) detail = 'Sprawdź wprowadzone dane.';
     } catch { /* non-JSON error body */ }
     throw new Error(detail);
   }
@@ -219,6 +219,9 @@ export const airedRemote: AiredRemote = {
 
 export const radioApi = {
   me: () => request<AccessState>('/radio-api/me'),
+  authMethods: () => request<{ email: boolean; google: boolean }>('/radio-api/auth/methods'),
+  startEmailAuth: (email: string) => postJson<{ ok: boolean; expires_in: number }>('/radio-api/auth/email/start', { email }),
+  redeemEmailAuth: (code: string) => postJson<{ ok: boolean; email: string; created: boolean }>('/radio-api/auth/email/redeem', { code }),
   startTrial: () => postJson<AccessState>('/radio-api/trial/start'),
   register: (email: string, password: string) => postJson<{ email: string; pending_verification: boolean; verification_sent?: boolean }>('/radio-api/register', { email, password }),
   login: (email: string, password: string) => postJson<{ email: string; email_verified?: boolean }>('/radio-api/login', { email, password }),

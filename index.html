@@ -280,7 +280,15 @@
     <div class="dialog">
       <h2 id="authTitle">Słuchaj dalej za darmo</h2>
       <p id="authLead">Darmowe 6 godzin minęło. E-mail i hasło wystarczą, słuchasz dalej od razu.</p>
-      <p class="perks" id="perks">Po potwierdzeniu e-maila: 30 dni Plus za darmo. Bez karty.</p>
+      <p class="perks" id="perks">Nowe konto: 30 dni Plus za darmo. Bez karty.</p>
+      <form id="emailAuthForm" hidden>
+        <input type="email" id="emailAuthAddress" placeholder="Twój e-mail" autocomplete="email" required maxlength="200" aria-label="E-mail" />
+        <input type="text" id="emailAuthCode" placeholder="6-cyfrowy kod" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" aria-label="Kod logowania" hidden disabled />
+        <div id="emailAuthStatus" role="status" aria-live="polite"></div>
+        <button class="btn primary" type="submit" id="emailAuthSubmit">Wyślij kod logowania</button>
+        <button class="btn ghost" type="button" id="emailAuthReset" hidden>Użyj innego adresu / wyślij nowy kod</button>
+        <button class="btn ghost" type="button" id="passwordFallback">Zaloguj się dotychczasowym hasłem</button>
+      </form>
       <form id="authForm" novalidate>
         <input type="email" id="authEmail" placeholder="E-mail" autocomplete="email" required aria-label="E-mail" />
         <input type="password" id="authPassword" placeholder="Hasło (min. 8 znaków)" autocomplete="new-password" minlength="8" required aria-label="Hasło" />
@@ -289,6 +297,7 @@
         <button class="btn primary" type="submit" id="authSubmit">Załóż konto i słuchaj dalej</button>
       </form>
       <div class="switch" id="authSwitch">Masz już konto? <button type="button" id="toLogin">Zaloguj się</button></div>
+      <style>#emailAuthForm[hidden],#emailAuthCode[hidden],#emailAuthReset[hidden],#authForm[hidden],#authSwitch[hidden]{display:none!important}</style>
       <p class="auth-legal">Zakładając konto, akceptujesz <a href="/regulamin.html" target="_blank" rel="noopener">Regulamin</a> i <a href="/prywatnosc.html" target="_blank" rel="noopener">Politykę prywatności</a>.</p>
     </div>
   </div>

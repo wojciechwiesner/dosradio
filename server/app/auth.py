@@ -55,10 +55,12 @@ def hash_password(password: str) -> str:
 
 def verify_password(password: str, stored: str) -> bool:
     try:
-        _, salt_hex, digest_hex = stored.split("$")
-    except ValueError:
+        scheme, salt_hex, digest_hex = stored.split("$")
+        if scheme != "pbkdf2":
+            return False
+        return hmac.compare_digest(_pbkdf2(password, bytes.fromhex(salt_hex)).hex(), digest_hex)
+    except (ValueError, TypeError, AttributeError):
         return False
-    return hmac.compare_digest(_pbkdf2(password, bytes.fromhex(salt_hex)).hex(), digest_hex)
 
 
 def token_hash(token: str) -> str:
@@ -286,14 +288,38 @@ def build_router(access: AccessService) -> APIRouter:
         return {"ok": True, "email": body.email, "email_verified": bool(user["email_verified"])}
 
     @router.post("/verify")
-    def verify(body: VerifyToken, response: Response) -> dict:
-        """Confirm an e-mail address with the token from the verification link."""
-        row = access.db.find_user_by_verify_token(token_hash(body.token))
-        if row is None or (row["verify_expires"] or 0) < time.time():
-            raise HTTPException(400, "Link nieprawidłowy albo wygasł. Zaloguj się i wyślij nowy.")
-        access.db.verify_email(int(row["id"]))
-        access.db.grant_welcome_plus(int(row["id"]), days=WELCOME_PLUS_DAYS)
-        open_session(response, int(row["id"]))
+    def verify(body: VerifyToken, request: Request, response: Response) -> dict:
+        """Consume the legacy verification token and welcome offer in one transaction."""
+        now = time.time()
+        with access.db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT * FROM users WHERE verify_token_hash = ? AND email_verified = 0 AND verify_expires > ?",
+                (token_hash(body.token), now),
+            ).fetchone()
+            if row is None:
+                raise HTTPException(400, "Link nieprawidłowy albo wygasł. Zaloguj się i wyślij nowy.")
+            user_id = int(row["id"])
+            # Retain a legacy password only when the confirmation happens in a
+            # session belonging to this account. Otherwise an attacker could
+            # pre-register another person's e-mail with an attacker-known password.
+            current_token = request.cookies.get(SESSION_COOKIE)
+            own_session = current_token and conn.execute(
+                "SELECT 1 FROM sessions WHERE token_hash = ? AND user_id = ? AND created_at > ?",
+                (token_hash(current_token), user_id, now - 180 * 86400),
+            ).fetchone()
+            if not own_session:
+                conn.execute("UPDATE users SET password_hash = 'disabled' WHERE id = ?", (user_id,))
+            conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+            conn.execute(
+                "UPDATE users SET email_verified = 1, verify_token_hash = NULL, verify_expires = NULL WHERE id = ?",
+                (user_id,),
+            )
+            conn.execute(
+                "UPDATE users SET plan = 'plus', plus_until = ? WHERE id = ? AND plan = 'free'",
+                (now + WELCOME_PLUS_DAYS * 86400, user_id),
+            )
+        open_session(response, user_id)
         return {"ok": True, "email": row["email"], "verified": True}
 
     @router.post("/resend-verification")

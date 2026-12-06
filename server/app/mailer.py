@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import os
 import smtplib
+import ssl
 from email.message import EmailMessage
 
 from .config import BRAND_TAGLINE, public_base_url
@@ -39,6 +40,30 @@ def build_verification_email(to_email: str, token: str) -> EmailMessage:
 
 def send_verification_email(to_email: str, token: str) -> None:
     """Send the confirmation link; raises RuntimeError when SMTP is not configured or fails."""
+    send_message(build_verification_email(to_email, token))
+
+
+def smtp_configured() -> bool:
+    return bool(os.environ.get("DOSRADIO_SMTP_USER") and os.environ.get("DOSRADIO_SMTP_PASS"))
+
+
+def send_login_email(to_email: str, code: str, token: str) -> None:
+    """One code and one browser-bound link, both representing the same challenge."""
+    message = EmailMessage()
+    message["Subject"] = "Twój kod logowania — AmbiRadio"
+    message["From"] = os.environ.get("DOSRADIO_SMTP_FROM", "AmbiRadio <noreply@theones.io>")
+    message["To"] = to_email
+    message.set_content(
+        f"Twój kod logowania do AmbiRadio: {code}\n\n"
+        f"Lub otwórz link w przeglądarce, w której rozpoczęto logowanie:\n"
+        f"{SITE_URL}/auth-link.html#{token}\n\n"
+        "Kod i link są ważne 10 minut i można użyć ich tylko raz. "
+        "Jeśli nie rozpoczynałeś logowania, zignoruj wiadomość.\n"
+    )
+    send_message(message)
+
+
+def send_message(message: EmailMessage) -> None:
     host = os.environ.get("DOSRADIO_SMTP_HOST", "smtp.gmail.com")
     port = int(os.environ.get("DOSRADIO_SMTP_PORT", "587"))
     user = os.environ.get("DOSRADIO_SMTP_USER", "")
@@ -46,9 +71,14 @@ def send_verification_email(to_email: str, token: str) -> None:
     if not user or not password:
         raise RuntimeError("SMTP not configured (DOSRADIO_SMTP_USER / DOSRADIO_SMTP_PASS missing)")
 
-    message = build_verification_email(to_email, token)
-    with smtplib.SMTP(host, port, timeout=15) as smtp:
-        smtp.starttls()
-        smtp.login(user, password)
-        smtp.send_message(message)
-    log.info("Verification e-mail sent to %s", to_email)
+    context = ssl.create_default_context()
+    if port == 465:
+        with smtplib.SMTP_SSL(host, port, timeout=15, context=context) as smtp:
+            smtp.login(user, password)
+            smtp.send_message(message)
+    else:
+        with smtplib.SMTP(host, port, timeout=15) as smtp:
+            smtp.starttls(context=context)
+            smtp.login(user, password)
+            smtp.send_message(message)
+    log.info("Transactional e-mail sent")
