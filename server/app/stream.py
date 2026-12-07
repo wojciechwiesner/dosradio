@@ -25,6 +25,7 @@ import numpy as np
 from .archive import ArchiveRegistry, StationArchive
 from .hosts import BORROWED_HOSTS
 from .mixer import float_to_pcm, join_intra_session, join_recordings, pcm_to_float
+from .popular_genres import POPULAR_STATION_IDS
 
 log = logging.getLogger("dosradio.stream")
 
@@ -137,6 +138,10 @@ def _playable_archive_for(registry: ArchiveRegistry, station_id: str) -> Station
     arch = registry.get(station_id)
     if arch.list_segments():
         return arch
+    if station_id in POPULAR_STATION_IDS:
+        # A donor's archive is another genre (Rock Klasyka would play raw techno). Until the
+        # recorder has a take, the client falls back to live Lyria with the station's own prompt.
+        return None
     fallback_sid = BORROWED_HOSTS.get(station_id, (None, None))[0]
     if fallback_sid:
         fb = registry.get(fallback_sid)

@@ -166,6 +166,24 @@ from .kids import KIDS_RECORDER_SPECS, negative_prompt_for  # noqa: E402
 STATION_SPECS.update(EXTRA_RECORDER_SPECS)
 STATION_SPECS.update(KIDS_RECORDER_SPECS)  # "Dla dzieci": gentle instrumental, own negative prompt
 
+from .popular_genres import POPULAR_RECORDER_SPECS  # noqa: E402
+
+STATION_SPECS.update(POPULAR_RECORDER_SPECS)  # "Popularne Gatunki": own negative prompt, some with wordless vocals
+
+
+def music_generation_config(spec: dict) -> dict:
+    """Lyria config for one recording session; vocal stations add wordless vocals (VOCALIZATION mode)."""
+    config = {
+        "bpm": spec["bpm"],
+        "density": spec["density"],
+        "brightness": spec["brightness"],
+        "guidance": 4.0,
+        "temperature": session_temperature(),
+    }
+    if spec.get("vocal"):
+        config["musicGenerationMode"] = "VOCALIZATION"
+    return config
+
 
 def session_temperature() -> float:
     """Slightly different temperature per Lyria session, so consecutive sessions do not sound cloned."""
@@ -267,13 +285,7 @@ class StationRecorder:
                 prompts.append({"text": spec["blend"], "weight": 0.9})
             prompts.append({"text": negative_prompt_for(station_id, spec), "weight": 0.25})
             await ws.send(json.dumps({"clientContent": {"weightedPrompts": prompts}}))
-            await ws.send(json.dumps({"musicGenerationConfig": {
-                "bpm": spec["bpm"],
-                "density": spec["density"],
-                "brightness": spec["brightness"],
-                "guidance": 4.0,
-                "temperature": session_temperature(),
-            }}))
+            await ws.send(json.dumps({"musicGenerationConfig": music_generation_config(spec)}))
             await ws.send(json.dumps({"playbackControl": "PLAY"}))
 
             pcm_buffer = bytearray()

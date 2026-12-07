@@ -39,6 +39,7 @@ from .retention import retention_loop
 from .mood import MoodRecorder
 from .notifier import trigger_telegram_alert
 from .hosts import BORROWED_HOSTS, HOSTS, host_for
+from .popular_genres import POPULAR_STATION_IDS
 from .personal_news import PersonalNews
 from .podcast import PodcastService
 from .podcast_quota import PodcastQuota
@@ -424,7 +425,8 @@ async def next_station_chunk(
         raise HTTPException(404, f"Nieznana stacja: {station_id}")
     arch = archives.get(station_id)
     path, is_live = arch.pick_next(live_probability=live_prob, after=after)
-    if not path or not path.exists():
+    if (not path or not path.exists()) and station_id not in POPULAR_STATION_IDS:
+        # Popular genres never borrow a donor's archive: that would be a different genre.
         fallback_sid = BORROWED_HOSTS.get(station_id, (None, None))[0]
         if fallback_sid:
             arch = archives.get(fallback_sid)

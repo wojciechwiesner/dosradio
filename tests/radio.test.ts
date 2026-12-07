@@ -5,10 +5,10 @@ import { interleaveStories, pickNextStory, type QueuedStory } from '../src/radio
 import { nextBreakAt, msUntilNextBreak, spokenTimePl } from '../src/radio/radioClock';
 
 describe('AmbiRadio Stations', () => {
-  it('loads 45 stations (42 + 3 "Dla dzieci") with unique IDs and hosts', () => {
-    expect(STATIONS.length).toBe(45);
+  it('loads 56 stations (42 + 3 "Dla dzieci" + 11 "Popularne Gatunki") with unique IDs and hosts', () => {
+    expect(STATIONS.length).toBe(56);
     const ids = new Set(STATIONS.map((s) => s.id));
-    expect(ids.size).toBe(45);
+    expect(ids.size).toBe(56);
   });
 
   it('resolves preset station correctly', () => {

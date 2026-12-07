@@ -1,7 +1,7 @@
 /** Live Lyria RealTime helper wiring: proxy client and station prompt/config. Used when a station has no archive. */
 import { GoogleGenAI } from '@google/genai';
 import { LiveMusicHelper } from '../audio/LiveMusicHelper';
-import type { MusicGenerationConfig, Prompt } from '../types';
+import { MusicGenerationMode, type MusicGenerationConfig, type Prompt } from '../types';
 import { NEGATIVE_PROMPT, type Station } from './stations';
 
 const LYRIA_MODEL = 'lyria-realtime-exp';
@@ -29,6 +29,7 @@ export async function applyStationToHelper(helper: LiveMusicHelper, station: Sta
     brightness: station.brightness,
     guidance: 4.0,
     temperature: 1.0,
+    ...(station.vocal ? { musicGenerationMode: MusicGenerationMode.VOCALIZATION } : {}),
   } as MusicGenerationConfig;
   await helper.setWeightedPrompts(prompts);
   await helper.setMusicGenerationConfig(config);

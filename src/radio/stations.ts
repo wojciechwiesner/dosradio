@@ -5,6 +5,7 @@
 
 import { EXTRA_MUSIC_GROUPS, EXTRA_STATIONS } from './extraStations';
 import { KIDS_GROUP, KIDS_STATIONS } from './kidsStations';
+import { POPULAR_GROUP, POPULAR_STATIONS } from './popularStations';
 
 export type MusicGroupId =
   | 'fokus-puls'
@@ -15,7 +16,8 @@ export type MusicGroupId =
   | 'chill-noc'
   | 'techno-rave'
   | 'przestrzenie-b2b'
-  | 'dzieci';
+  | 'dzieci'
+  | 'popularne';
 
 export interface MusicGroup {
   id: MusicGroupId;
@@ -37,12 +39,15 @@ export interface Station {
   brightness: number;
   category?: 'fokus' | 'energia' | 'chill' | 'noc';
   group?: MusicGroupId;
+  /** Wordless vocals: Lyria runs in VOCALIZATION mode (popular genres only). */
+  vocal?: boolean;
   /** Host name; voice and manner live on the server (dosradio-api/app/hosts.py). */
   host?: string;
   enabled?: boolean;
 }
 
 export const MUSIC_GROUPS: MusicGroup[] = [
+  POPULAR_GROUP,
   {
     id: 'fokus-puls',
     name: 'Fokus i Puls',
@@ -480,6 +485,7 @@ export const STATIONS: Station[] = [
   },
   ...EXTRA_STATIONS,
   ...KIDS_STATIONS,
+  ...POPULAR_STATIONS,
 ];
 
 export const DEFAULT_STATION_ID = 'dos-groove';
@@ -573,6 +579,7 @@ export function applyCatalog(payload: CatalogPayload | null | undefined): {
         tagline: raw.tagline ?? existing?.tagline ?? '',
         prompt: raw.prompt ?? existing?.prompt ?? 'instrumental electronic music',
         negative: existing?.negative,
+        vocal: existing?.vocal,
         bpm: typeof raw.bpm === 'number' ? raw.bpm : (existing?.bpm ?? 120),
         density: typeof raw.density === 'number' ? raw.density : (existing?.density ?? 0.5),
         brightness: typeof raw.brightness === 'number' ? raw.brightness : (existing?.brightness ?? 0.5),

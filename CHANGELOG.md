@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- **"Popularne Gatunki" group (11 stations, first in the list)**: Dance Pop Hity, Boom Bap Bity, Trap & R&B Nocą,
+  Nu-Disco Parkiet, Reggaeton Calor, Afrobeats Słońce, Soul & Motown, Bossa Nova Kawiarnia, Reggae Plaża,
+  Indie Gitarowo, Rock Klasyka. Chosen from listening-share research (IFPI, Luminate, Spotify PL) crossed with real
+  Lyria RealTime takes: 28 x 40 s recorded on borg and judged blind by an audio model. Country and metal were dropped
+  (genre not recognisable / guitars smear). Backend `server/app/popular_genres.py`, Classic
+  `src/radio/popularStations.ts`, Orbita data + PL/EN/RU names, ambient scenes, borrowed host voices.
+- **Wordless vocals**: stations with `vocal: true` (Trap & R&B Nocą, Nu-Disco Parkiet) record and play in Lyria
+  `VOCALIZATION` mode. Pop, reggaeton and soul vocals sounded robotic in the blind test, so those stay instrumental.
+- Every popular-genre station carries its own negative prompt (recorder, catalog `active_specs`, live Lyria fallback).
+
+### Fixed
+- Popular-genre stations never stream a donor host's archive while their own is empty (Rock Klasyka would have played
+  raw techno); the client falls back to live Lyria with the station's own prompt until the recorder has takes.
+
 - **Lean-back idle mode (Classic)**: after 12 s without activity while playing (no dialog, text input or Orbita) `body.lean-back`
   brightens the shader through a `boost` uniform (0 to 1 over 1.6 s, back over 0.5 s; brightness cap .42 to .62, 1.35x
   exposure, lighter vignette, stronger kick). Chrome fades to 0.18, title and now-playing stay readable, the transport

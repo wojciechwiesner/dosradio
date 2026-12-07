@@ -1,6 +1,13 @@
 /* Shared data + storage. Keys mirror the classic AmbiRadio page so both apps share state. */
 export const MUSIC_GROUPS = [
   {
+    id: 'popularne',
+    name: 'Popularne Gatunki',
+    tagline: 'Pop, hip-hop, R&B, rock, latino, afrobeats, soul, disco i reggae',
+    color: '#8b5cf6',
+    stations: ['dance-pop-hity', 'boom-bap-bity', 'trap-rnb-noc', 'nu-disco-parkiet', 'reggaeton-calor', 'afrobeats-slonce', 'soul-motown', 'bossa-nova-kawiarnia', 'reggae-plaza', 'indie-gitarowo', 'rock-klasyka'],
+  },
+  {
     id: 'fokus-puls',
     name: 'Fokus i Puls',
     tagline: 'Równy rytm do pracy i skupienia',
@@ -100,7 +107,17 @@ const RAW = [
   ['muzyka-klasyczna','Helena','Muzyka Klasyczna',76,.4,.45,'fokus','klasyka-instrumentalna'],
   ['instrumentalna-akustyczna','Ida','Instrumentalna Akustyczna',90,.35,.45,'chill','klasyka-instrumentalna'],
   ['etno-world','Tadek','Etno i World',104,.5,.5,'chill','etno-folk'],
-  ['slowianski-folk','Marta','Słowiański Folk',106,.5,.45,'energia','etno-folk'],
+  ['slowianski-folk','Marta','Słowiański Folk',106,.5,.45,'energia','etno-folk'],  ['dance-pop-hity','Max','Dance Pop Hity',120,.68,.72,'energia','popularne'],
+  ['boom-bap-bity','Marta','Boom Bap Bity',90,.55,.45,'fokus','popularne'],
+  ['trap-rnb-noc','Szymon','Trap & R&B Nocą',140,.45,.38,'noc','popularne'],
+  ['nu-disco-parkiet','Tadek','Nu-Disco Parkiet',118,.65,.68,'energia','popularne'],
+  ['reggaeton-calor','Lena','Reggaeton Calor',94,.65,.58,'energia','popularne'],
+  ['afrobeats-slonce','Zosia','Afrobeats Słońce',106,.58,.62,'chill','popularne'],
+  ['soul-motown','Helena','Soul & Motown',104,.6,.58,'chill','popularne'],
+  ['bossa-nova-kawiarnia','Helena','Bossa Nova Kawiarnia',130,.35,.55,'chill','popularne'],
+  ['reggae-plaza','Tadek','Reggae Plaża',76,.5,.55,'chill','popularne'],
+  ['indie-gitarowo','Rafał','Indie Gitarowo',122,.58,.62,'fokus','popularne'],
+  ['rock-klasyka','Wiktor','Rock Klasyka',120,.7,.6,'energia','popularne'],
 ];
 export const STATIONS = RAW.map(([id, host, name, bpm, density, brightness, cat, group], idx) => ({
   id, host, name, bpm, density, brightness, cat, group, idx,
