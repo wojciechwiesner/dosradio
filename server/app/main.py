@@ -55,6 +55,7 @@ from .telemetry import TelemetryService
 from .auto_ramowka import RamowkaService, build_ramowka_router
 from .admin_api import build_admin_router
 from .custom_radios import CustomRadioService, build_custom_radios_router
+from .radio_projects import RadioProjectService, build_radio_projects_router
 from .og_preview import build_og_router
 from .social_api import build_social_router
 from .comments import CommentService, build_comments_router
@@ -70,6 +71,7 @@ db = Database(settings.data_dir / "dosradio.db")
 archives = ArchiveRegistry(settings.data_dir / "archive")
 catalog = CatalogService(db, archives)
 custom_radios = CustomRadioService(db, catalog)
+radio_projects = RadioProjectService(db)
 telemetry = TelemetryService(db)
 ramowka_service = RamowkaService(db, catalog, data_dir=settings.data_dir)
 access = AccessService(db, settings.secret, settings.trial_seconds, settings.device_keys)
@@ -201,6 +203,7 @@ app.include_router(build_admin_router(
     recorder=recorder,
 ))
 app.include_router(build_custom_radios_router(custom_radios, access=access))
+app.include_router(build_radio_projects_router(radio_projects, access=access, speak=gemini.speak, audio_dir=settings.data_dir / "audio" / "projects"))
 app.include_router(build_social_router(
     db=db,
     access=access,
