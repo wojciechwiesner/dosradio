@@ -106,6 +106,13 @@ HUMOUR_HINTS = ("haha", "hehe", "xd", ":)", ";)", ":d", "żart", "śmieszn", "lo
 PERSONAL_HINTS = ("u mnie", "właśnie", "dziś", "dzisiaj", "teraz", "mój ", "moja ", "moje ", "jadę", "siedzę", "pracuję", "uczę")
 
 
+def ensure_source_column(conn: Any) -> None:
+    """Add listener_comments.source (web|youtube) to databases created before YouTube chat ingest."""
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(listener_comments)")}
+    if "source" not in columns:
+        conn.execute("ALTER TABLE listener_comments ADD COLUMN source TEXT NOT NULL DEFAULT 'web'")
+
+
 def _env_int(name: str, default: int) -> int:
     try:
         return max(0, int(os.environ.get(name, default)))
@@ -282,6 +289,7 @@ class CommentService:
         self._break_locks: dict[str, asyncio.Lock] = {}
         with self.db.connect() as conn:
             conn.executescript(SCHEMA)
+            ensure_source_column(conn)
 
     # ---------- cost guard ----------
     def _llm_allowed(self) -> bool:
@@ -396,6 +404,7 @@ class CommentService:
             "nick": row["nick"] or ANON_NICK,
             "text": row["text"],
             "status": row["status"],
+            "source": row["source"] if "source" in row.keys() else "web",
             "on_air": on_air,
             "created_at": row["created_at"],
             "aired_at": row["aired_at"] or None,

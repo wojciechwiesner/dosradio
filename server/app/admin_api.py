@@ -334,6 +334,7 @@ def build_admin_router(
     recorder: Any = None,
     mixer_preview_fn: Callable[..., Any] | None = None,
     mixer_config_holder: dict[str, Any] | None = None,
+    guard_out: list[Callable[..., Any]] | None = None,
 ) -> APIRouter:
     router = APIRouter(prefix="/radio-api/admin")
     data_dir = db.path.parent
@@ -405,6 +406,9 @@ def build_admin_router(
             raise HTTPException(403, "Brak uprawnień administratora")
 
         raise HTTPException(401, "Wymagane uwierzytelnienie administratora")
+
+    if guard_out is not None:
+        guard_out.append(require_admin)  # shared with the YouTube Live admin router
 
     @router.post("/login")
     def admin_login(body: AdminLoginRequest, response: Response) -> dict[str, Any]:

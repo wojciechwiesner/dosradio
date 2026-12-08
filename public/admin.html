@@ -103,6 +103,7 @@ input[type=range]{padding:0;accent-color:var(--ac)}
   </form>
 </div>
 
+<script src="/admin-youtube.js"></script>
 <script>
 (function(){
 'use strict';
@@ -114,7 +115,8 @@ function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){retur
 function num(v,d){var n=Number(v);return isFinite(n)?n:(d||0)}
 function fmt(n){return num(n).toLocaleString('pl-PL',{maximumFractionDigits:2})}
 function pick(o){for(var i=1;i<arguments.length;i++){var v=o&&o[arguments[i]];if(v!==undefined&&v!==null)return v}return undefined}
-function fdate(s){if(!s)return '-';var d=new Date(s);return isNaN(d)?esc(s):d.toLocaleString('pl-PL')}
+function fdate(s){if(!s)return '-';var n=Number(s);var d=isFinite(n)?new Date(n<1e12?n*1000:n):new Date(s);return isNaN(d)?esc(s):d.toLocaleString('pl-PL')}
+function slug(v){return String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,48)}
 function fdur(s){s=Math.round(num(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 function fsize(b){b=num(b);return b>1048576?(b/1048576).toFixed(1)+' MB':Math.round(b/1024)+' KB'}
 function toast(msg,err){var t=document.createElement('div');t.className='toast'+(err?' err':'');t.textContent=msg;document.body.appendChild(t);setTimeout(function(){t.remove()},3500)}
@@ -129,7 +131,8 @@ var ICON={
  play:'<path d="M7 4l13 8-13 8z"/>',
  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
  save:'<path d="M5 3h12l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/>',
- plus:'<path d="M12 5v14M5 12h14"/>'
+ plus:'<path d="M12 5v14M5 12h14"/>',
+ live:'<rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>'
 };
 function ic(n,s){return '<svg width="'+(s||16)+'" height="'+(s||16)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+ICON[n]+'</svg>'}
 
@@ -147,7 +150,7 @@ function api(path,opt){
     }
     return r.text().then(function(t){
       var j=null;try{j=t?JSON.parse(t):null}catch(e){}
-      if(!r.ok){var m=(j&&(j.detail||j.error))||('HTTP '+r.status);throw new Error(typeof m==='string'?m:JSON.stringify(m))}
+      if(!r.ok){var m=(j&&(j.detail||j.error))||('HTTP '+r.status);if(Array.isArray(m))m=m.map(function(x){return (x.loc||[]).slice(1).join('.')+': '+(x.msg||'')}).join('; ');throw new Error(typeof m==='string'?m:JSON.stringify(m))}
       return j||{};
     });
   });
@@ -180,7 +183,8 @@ var TABS=[
  {id:'mixer',t:'Tester Miksera DJ',i:'sliders',f:tMixer},
  {id:'catalog',t:'Rodzaje Muzyki (Grupy i Prompty)',i:'tree',f:tCatalog},
  {id:'tokens',t:'Zużycie Tokenów',i:'coin',f:tTokens},
- {id:'people',t:'Użytkownicy, Auto-Ramówka i Leady',i:'users',f:tPeople}
+ {id:'people',t:'Użytkownicy, Auto-Ramówka i Leady',i:'users',f:tPeople},
+ {id:'youtube',t:'YouTube Live',i:'live',f:tYouTube}
 ];
 var cur=(location.hash||'#dash').slice(1);
 if(!TABS.some(function(t){return t.id===cur}))cur='dash';
@@ -197,6 +201,11 @@ function go(id){
   });
 }
 function head(t,s){return '<h1>'+esc(t)+'</h1><p class="sub">'+esc(s||'')+'</p>'}
+/* YouTube Live tab lives in admin-youtube.js (keeps this file from growing) */
+function tYouTube(v){
+  if(typeof window.AmbiYouTubeTab!=='function')throw new Error('Nie załadowano admin-youtube.js');
+  return window.AmbiYouTubeTab(v,{api:api,esc:esc,fmt:fmt,fdate:fdate,toast:toast,head:head,authHeaders:authHeaders,API:API});
+}
 function kpi(l,v){return '<div class="card kpi" style="margin:0"><div class="l">'+esc(l)+'</div><div class="v">'+esc(v)+'</div></div>'}
 function busy(btn,p){btn.disabled=true;return p.then(function(r){btn.disabled=false;return r},function(e){btn.disabled=false;toast(e.message,true);throw e})}
 
@@ -209,22 +218,23 @@ function tDash(v){
       var by=l.by_view||{};
       var views=['classic','orbita','ramowka'];
       var counts={classic:num(pick(by,'classic','Classic')),orbita:num(pick(by,'orbita','Orbita')),ramowka:num(pick(l,'ramowka_listeners')!==undefined?l.ramowka_listeners:pick(by,'ramowka','auto_ramowka'))};
-      function viewOf(x){var s=String(pick(x,'view','mode','kind')||'').toLowerCase();if(s.indexOf('orbit')>=0)return 'Orbita';if(s.indexOf('ram')>=0||s.indexOf('auto')>=0)return 'Auto-Ramówka';return 'Classic'}
-      var rows=list.map(function(x){return '<tr><td>'+esc(pick(x,'email','user','name','id','session')||'anonim')+'</td><td><span class="pill ac">'+viewOf(x)+'</span></td><td>'+esc(pick(x,'station_name','station_id','station')||'-')+'</td><td class="muted">'+fdate(pick(x,'last_seen','last_seen_at','since','started_at'))+'</td></tr>'}).join('')||'<tr><td colspan="4" class="muted">Brak aktywnych słuchaczy</td></tr>';
-      var st=(a.by_station||[]).map(function(s){return '<tr><td>'+esc(pick(s,'station_id','station','name'))+'</td><td>'+fmt(pick(s,'hours','total_hours'))+' h</td><td>'+fmt(pick(s,'segments','total_segments'))+'</td><td>'+fmt(pick(s,'mb','total_mb'))+' MB</td></tr>'}).join('')||'<tr><td colspan="4" class="muted">Brak danych</td></tr>';
+      function viewOf(x){if(x.ramowka)return 'Auto-Ramówka';var s=String(pick(x,'view_mode','view','mode','kind')||'').toLowerCase();if(s.indexOf('orbit')>=0)return 'Orbita';if(s.indexOf('ram')>=0||s.indexOf('auto')>=0)return 'Auto-Ramówka';return 'Classic'}
+      var rows=list.map(function(x){return '<tr><td>'+esc(pick(x,'email','user','name','id','session')||'anonim')+'</td><td><span class="pill ac">'+viewOf(x)+'</span></td><td>'+esc(pick(x,'station_name','station_id','station')||'-')+'</td><td class="muted">'+fdate(pick(x,'updated_at','last_seen','last_seen_at','since','started_at'))+'</td></tr>'}).join('')||'<tr><td colspan="4" class="muted">Brak aktywnych słuchaczy</td></tr>';
+      var perSt=a.per_station||{};var stList=Array.isArray(a.by_station)?a.by_station:Object.keys(perSt).map(function(k){return Object.assign({station_id:k},perSt[k])}).sort(function(x,y){return num(y.hours)-num(x.hours)});
+      var st=stList.map(function(s){return '<tr><td>'+esc(pick(s,'station_id','station','name'))+'</td><td>'+fmt(pick(s,'hours','total_hours'))+' h</td><td>'+fmt(pick(s,'segments','total_segments'))+'</td><td>'+fmt(pick(s,'disk_mb','mb','total_mb'))+' MB</td></tr>'}).join('')||'<tr><td colspan="4" class="muted">Brak danych</td></tr>';
       var t30=o.tokens&&o.tokens.totals_30d;
       var rf=o.referrals||{},rk=rf.by_kind||{};
       var refRows=['d','w','p'].map(function(k){var r=rk[k]||{};return '<tr><td>'+esc(r.label||k)+'</td><td>'+fmt(r.opened)+'</td><td>'+fmt(r.signups)+'</td><td>'+fmt(r.verified)+'</td><td class="muted">'+fmt(r.opened_by_members)+'</td></tr>'}).join('');
       v.innerHTML=head('Pulpit i Aktywni','Statystyki na żywo, odświeżane co 15 s.')+
       '<div class="card row" style="align-items:center"><span class="muted">Szybkie linki:</span><a class="btn" href="/">Radio Classic</a><a class="btn" href="/orbita.html">Orbita</a><a class="btn" href="https://zrobi.my" target="_blank" rel="noopener">zrobi.my</a></div>'+
       '<div class="grid kpis" style="margin-bottom:16px">'+
-        kpi('Użytkownicy',fmt(u.total))+kpi('Zweryfikowani',fmt(u.verified))+kpi('Plus',fmt(u.plus))+kpi('Online teraz',fmt(u.online_now))+kpi('Aktywni 24h',fmt(u.active_24h))+kpi('Aktywne triale',fmt(u.active_trials))+
-        kpi('Słuchacze teraz',fmt(l.active_now))+kpi('Słuchacze 24h',fmt(l.active_24h))+kpi('Leady',fmt(o.leads_count))+kpi('Archiwum (h)',fmt(a.total_hours))+kpi('Segmenty',fmt(a.total_segments))+kpi('Archiwum (MB)',fmt(a.total_mb))+
+        kpi('Użytkownicy',fmt(pick(u,'registered','total')))+kpi('Zweryfikowani',fmt(u.verified))+kpi('Plus',fmt(pick(u,'active_plus','plus')))+kpi('Aktywne triale',fmt(u.active_trials))+kpi('Nowe leady',fmt(o.new_leads_count))+
+        kpi('Słuchacze teraz',fmt(l.active_now))+kpi('Słuchacze 24h',fmt(l.active_24h))+kpi('Leady',fmt(o.leads_count))+kpi('Archiwum (h)',fmt(a.total_hours))+kpi('Segmenty',fmt(a.total_segments))+kpi('Archiwum (MB)',fmt(pick(a,'total_disk_mb','total_mb')))+
       '</div>'+
       '<div class="grid g2"><div class="card"><h2>Aktywni słuchacze</h2><div class="row" style="margin-bottom:10px">'+
         '<span class="pill">Classic: '+counts.classic+'</span><span class="pill">Orbita: '+counts.orbita+'</span><span class="pill">Auto-Ramówka: '+counts.ramowka+'</span></div>'+
         '<div class="scroll"><table><tr><th>Słuchacz</th><th>Widok</th><th>Stacja</th><th>Aktywność</th></tr>'+rows+'</table></div></div>'+
-      '<div class="card"><h2>Archiwum wg stacji</h2><p class="muted">Nagrywana teraz: '+esc(a.current_recording_station||'-')+'</p><div class="scroll"><table><tr><th>Stacja</th><th>Godziny</th><th>Segmenty</th><th>Rozmiar</th></tr>'+st+'</table></div></div></div>'+
+      '<div class="card"><h2>Archiwum wg stacji</h2><p class="muted">Nagrywana teraz: '+esc(pick(a,'current_station','current_recording_station')||'-')+'</p><div class="scroll"><table><tr><th>Stacja</th><th>Godziny</th><th>Segmenty</th><th>Rozmiar</th></tr>'+st+'</table></div></div></div>'+
       '<div class="card" style="margin-top:16px"><h2>Polecenia</h2><p class="muted">Otwarcia udostępnionych linków przez nowe osoby (bez nadawcy) i konta założone po takim linku. Liczone od wdrożenia pomiaru.</p>'+
         '<div class="scroll"><table><tr><th>Link</th><th>Otwarcia (nowi)</th><th>Konta</th><th>Potwierdzone</th><th>Otwarcia (mający konto)</th></tr>'+refRows+
         '<tr><th>Razem</th><th>'+fmt(rf.opened)+'</th><th>'+fmt(rf.signups)+'</th><th>'+fmt(rf.verified)+'</th><th class="muted">'+fmt(rf.opened_by_members)+'</th></tr></table></div></div>';
@@ -388,16 +398,17 @@ function tCatalog(v){
       var gopts=groups.map(function(g){return '<option value="'+esc(g.id)+'">'+esc((pick(g,'parent_id','parent')?'  - ':'')+(g.name||g.id))+'</option>'}).join('');
       v.innerHTML=head('Rodzaje Muzyki (Grupy, Stacje i Prompty Lyria)','Edytuj prompt Lyria bezpośrednio przy każdej stacji lub zarządzaj całym drzewem katalogu.')+
       '<div class="grid g2"><div class="card tree"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Drzewo i Prompty Stacji</h2><input id="catSearch" placeholder="Szukaj stacji lub frazy w prompcie..." style="max-width:280px"></div>'+html+'</div><div>'+
-      '<form class="card stack" id="gf"><h2 id="gt">Dodaj grupę / podgrupę</h2><input type="hidden" name="id"><label>Nazwa<input name="name" required></label><label>Grupa nadrzędna (puste = główna)<select name="parent_id"><option value="">-</option>'+gopts+'</select></label><div class="row"><button class="btn pri" type="submit">'+ic('save')+' Zapisz grupę</button><button class="btn" type="reset">Wyczyść</button></div></form>'+
+      '<form class="card stack" id="gf"><h2 id="gt">Dodaj grupę / podgrupę</h2><input type="hidden" name="eid"><label>ID grupy (slug, puste = z nazwy)<input name="id" pattern="[a-z0-9-]{2,48}"></label><label>Nazwa<input name="name" required></label><label>Opis (tagline)<input name="tagline"></label><div class="row"><button class="btn pri" type="submit">'+ic('save')+' Zapisz grupę</button><button class="btn" type="reset">Wyczyść</button></div></form>'+
       '<form class="card stack" id="sf"><h2 id="st">Dodaj stację</h2><input type="hidden" name="eid"><label>ID stacji (slug)<input name="id" required></label><label>Nazwa<input name="name" required></label><label>Grupa<select name="group_id">'+gopts+'</select></label>'+
       '<label>Prompt Lyria<textarea name="prompt"></textarea></label><div class="row"><label>BPM<input name="bpm" type="number" min="40" max="220" style="width:90px"></label><label>Gęstość (0-1)<input name="density" type="number" step="0.05" min="0" max="1" style="width:100px"></label><label>Jasność (0-1)<input name="brightness" type="number" step="0.05" min="0" max="1" style="width:100px"></label></div>'+
       '<label>Prowadzący (host)<input name="host"></label><label class="chk"><input type="checkbox" name="on_air" checked> Na antenie</label><div class="row"><button class="btn pri" type="submit">'+ic('save')+' Zapisz stację</button><button class="btn" type="reset">Wyczyść</button></div></form></div></div>';
       var gf=$('#gf',v),sf=$('#sf',v);
       function setf(f,o){Object.keys(o).forEach(function(k){var e=f.elements[k];if(!e)return;if(e.type==='checkbox')e.checked=!!o[k];else e.value=o[k]==null?'':o[k]})}
-      gf.onreset=function(){setf(gf,{id:''});$('#gt',v).textContent='Dodaj grupę / podgrupę'};
+      gf.onreset=function(){setf(gf,{eid:''});gf.elements.id.readOnly=false;$('#gt',v).textContent='Dodaj grupę / podgrupę'};
       sf.onreset=function(){setf(sf,{eid:''});sf.elements.id.readOnly=false;$('#st',v).textContent='Dodaj stację'};
-      gf.onsubmit=function(e){e.preventDefault();var f=gf.elements,body={name:f.name.value.trim(),parent_id:f.parent_id.value||null};
-        busy($('button[type=submit]',gf),api(f.id.value?'/admin/catalog/groups/'+encodeURIComponent(f.id.value):'/admin/catalog/groups',{method:f.id.value?'PATCH':'POST',body:body})).then(function(){toast('Zapisano grupę');load()})};
+      gf.onsubmit=function(e){e.preventDefault();var f=gf.elements,ed=f.eid.value,body={name:f.name.value.trim(),tagline:f.tagline.value.trim()};
+        if(!ed)body.id=f.id.value.trim()||slug(body.name);
+        busy($('button[type=submit]',gf),api(ed?'/admin/catalog/groups/'+encodeURIComponent(ed):'/admin/catalog/groups',{method:ed?'PATCH':'POST',body:body})).then(function(){toast('Zapisano grupę');load()})};
       sf.onsubmit=function(e){e.preventDefault();var f=sf.elements,ed=f.eid.value;
         var body={name:f.name.value.trim(),group_id:f.group_id.value,prompt:f.prompt.value,host:f.host.value,enabled:f.on_air.checked,on_air:f.on_air.checked};
         ['bpm','density','brightness'].forEach(function(k){if(f[k].value!=='')body[k]=num(f[k].value)});
@@ -405,7 +416,7 @@ function tCatalog(v){
         busy($('button[type=submit]',sf),api(ed?'/admin/catalog/stations/'+encodeURIComponent(ed):'/admin/catalog/stations',{method:ed?'PATCH':'POST',body:body})).then(function(){toast('Zapisano stację');load()})};
       $$('button[data-a]',v).forEach(function(b){b.onclick=function(){
         var a=b.dataset.a,row=b.closest('[data-sid]'),grp=b.closest('[data-gid]');
-        if(a==='eg'){var g=groups.filter(function(x){return String(x.id)===grp.dataset.gid})[0];setf(gf,{id:g.id,name:g.name,parent_id:pick(g,'parent_id','parent')||''});$('#gt',v).textContent='Edytuj grupę: '+g.id;gf.scrollIntoView({behavior:'smooth'});return}
+        if(a==='eg'){var g=groups.filter(function(x){return String(x.id)===grp.dataset.gid})[0];setf(gf,{eid:g.id,id:g.id,name:g.name,tagline:g.tagline||''});gf.elements.id.readOnly=true;$('#gt',v).textContent='Edytuj grupę: '+g.id;gf.scrollIntoView({behavior:'smooth'});return}
         var s=stations.filter(function(x){return String(x.id)===row.dataset.sid})[0];
         if(a==='sp'){var np=($('textarea[data-p]',row).value||'').trim();busy(b,api('/admin/catalog/stations/'+encodeURIComponent(s.id),{method:'PATCH',body:{prompt:np}})).then(function(){s.prompt=np;toast('Zapisano prompt Lyria: '+s.id)});return}
         if(a==='es'){setf(sf,{eid:s.id,id:s.id,name:s.name,group_id:pick(s,'group_id','group'),prompt:pick(s,'prompt','lyria_prompt'),bpm:s.bpm,density:s.density,brightness:s.brightness,host:pick(s,'host','host_name'),on_air:on(s)});sf.elements.id.readOnly=true;$('#st',v).textContent='Edytuj stację: '+s.id;sf.scrollIntoView({behavior:'smooth'})}
@@ -425,7 +436,7 @@ function tokNum(t){ // flexible: number or object
   if(typeof t==='number')return {tok:t,cost:0,lyria:0};
   var tok=pick(t,'total_tokens','tokens');
   if(tok===undefined)tok=num(pick(t,'input_tokens','prompt_tokens'))+num(pick(t,'output_tokens','completion_tokens'));
-  return {tok:num(tok),cost:num(pick(t,'cost_usd','cost','total_cost')),lyria:num(pick(t,'lyria_seconds','audio_seconds','lyria_audio_seconds'))};
+  return {tok:num(tok),cost:num(pick(t,'estimated_cost_usd','cost_usd','cost','total_cost')),lyria:num(pick(t,'lyria_seconds','audio_seconds','lyria_audio_seconds'))};
 }
 function tTokens(v){
   return api('/admin/tokens?days=30').then(function(d){
@@ -462,7 +473,7 @@ function tPeople(v){
     var hrows='';for(var h=0;h<24;h++){var x=hmap[h]||{};hrows+='<tr data-h="'+h+'"><td>'+String(h).padStart(2,'0')+':00</td><td><select class="hs">'+sopts(x.station_id)+'</select></td><td><input class="hl" value="'+esc(x.slot_label||'')+'" placeholder="Nazwa slotu"></td><td><button class="btn" data-a="sh">'+ic('save')+' Zapisz</button></td></tr>'}
     var srows=spots.map(function(s){return '<tr data-id="'+esc(s.id)+'"><td>'+esc(s.id)+'</td><td>'+esc(pick(s,'title','name','label')||'')+'<div class="muted">'+esc(pick(s,'text','script','body')||'')+'</div></td><td><span class="pill '+(pick(s,'enabled','active')===false?'off':'ok')+'">'+(pick(s,'enabled','active')===false?'wyłączony':'aktywny')+'</span></td><td><audio controls preload="none" style="height:32px;width:200px" data-src="'+API+'/ramowka/spot/'+encodeURIComponent(s.id)+'.wav"></audio></td><td><div class="row"><button class="btn" data-a="spt">'+(pick(s,'enabled','active')===false?'Włącz':'Wyłącz')+'</button></div></td></tr>'}).join('')||'<tr><td colspan="5" class="muted">Brak spotów</td></tr>';
     var STAT=[['new','Nowy'],['contacted','Skontaktowano'],['qualified','Zakwalifikowany'],['won','Wygrany'],['lost','Utracony']];
-    var lrows=leads.map(function(l){var s=l.status||'new';return '<tr data-id="'+esc(l.id)+'"><td>'+esc(pick(l,'company','name','business')||'-')+'<div class="muted">'+esc(pick(l,'contact','person')||'')+'</div></td><td>'+esc(l.email||'')+'<div class="muted">'+esc(l.phone||'')+'</div></td><td class="muted">'+esc(pick(l,'message','note','notes')||'')+'</td><td class="muted">'+fdate(l.created_at)+'</td><td><select class="ls">'+STAT.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===s?' selected':'')+'>'+o[1]+'</option>'}).join('')+(STAT.some(function(o){return o[0]===s})?'':'<option selected>'+esc(s)+'</option>')+'</select></td></tr>'}).join('')||'<tr><td colspan="5" class="muted">Brak leadów</td></tr>';
+    var lrows=leads.map(function(l){var s=l.status||'new';return '<tr data-id="'+esc(l.id)+'"><td>'+esc(pick(l,'company','name','business')||'-')+'<div class="muted">'+esc([l.industry,l.team_size].filter(Boolean).join(' · '))+'</div></td><td>'+esc(pick(l,'contact_name','person')||'')+'<div class="muted">'+esc(pick(l,'contact','email')||'')+'</div></td><td class="muted">'+esc(pick(l,'pain_point','message')||'')+(l.notes?'<div>'+esc(l.notes)+'</div>':'')+'</td><td class="muted">'+fdate(l.created_at)+'</td><td><select class="ls">'+STAT.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===s?' selected':'')+'>'+o[1]+'</option>'}).join('')+(STAT.some(function(o){return o[0]===s})?'':'<option selected>'+esc(s)+'</option>')+'</select></td></tr>'}).join('')||'<tr><td colspan="5" class="muted">Brak leadów</td></tr>';
     v.innerHTML=head('Użytkownicy, Auto-Ramówka i Leady','Zarządzanie kontami, ramówką 24h, spotami i leadami zrobi.my.')+
     '<div class="card"><h2>Zarejestrowani użytkownicy ('+users.length+')</h2><div class="scroll"><table id="ut"><tr><th>Email</th><th>Utworzono</th><th>Zweryfikowany</th><th>Plan</th><th>Akcje</th></tr>'+urows+'</table></div></div>'+
     '<div class="card"><h2>Auto-Ramówka 24h</h2><div class="scroll"><table id="ht"><tr><th>Godzina</th><th>Stacja</th><th>Etykieta</th><th></th></tr>'+hrows+'</table></div></div>'+
@@ -474,7 +485,7 @@ function tPeople(v){
       var id=b.closest('tr').dataset.id,u=users.filter(function(x){return String(x.id)===id})[0],a=b.dataset.a,body;
       if(a==='plus')body={plan:'plus',plus_days:30,email_verified:!!u.email_verified};
       else if(a==='ver')body={plan:u.plan||'free',email_verified:!u.email_verified};
-      else body={plan:'free',email_verified:!!u.email_verified};
+      else body={plan:'free',plus_days:0,email_verified:!!u.email_verified};
       busy(b,api('/admin/users/'+encodeURIComponent(id),{method:'PATCH',body:body})).then(function(){toast('Zaktualizowano');reload()})}});
     $$('#ht button',v).forEach(function(b){b.onclick=function(){var tr=b.closest('tr');
       busy(b,api('/admin/ramowka/hours/'+tr.dataset.h,{method:'PUT',body:{station_id:$('.hs',tr).value,slot_label:$('.hl',tr).value}})).then(function(){toast('Zapisano '+tr.dataset.h+':00')})}});
@@ -483,7 +494,7 @@ function tPeople(v){
     $$('#sp audio',v).forEach(function(a){a.addEventListener('play',function(){if(a.src)return;
       fetch(a.dataset.src,{headers:authHeaders(),credentials:'include'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.blob()}).then(function(b){a.src=URL.createObjectURL(b);a.play()}).catch(function(e){toast('Audio: '+e.message,true)})})});
     $('#spf',v).onsubmit=function(e){e.preventDefault();var f=this.elements;
-      busy($('button',this),api('/admin/ramowka/spots',{method:'POST',body:{title:f.title.value,text:f.text.value}})).then(function(){toast('Dodano spot');reload()})};
+      busy($('button',this),api('/admin/ramowka/spots',{method:'POST',body:{id:slug(f.title.value)||('spot-'+Date.now()),title:f.title.value.trim(),script:f.text.value.trim()}})).then(function(){toast('Dodano spot');reload()})};
     $$('#lt .ls',v).forEach(function(s){s.onchange=function(){var id=s.closest('tr').dataset.id;api('/admin/leads/'+encodeURIComponent(id),{method:'PATCH',body:{status:s.value}}).then(function(){toast('Status zapisany')}).catch(function(e){toast(e.message,true)})}});
   });
 }

@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- **YouTube Live restream per station**: ffmpeg takes the station's Ogg stream from `StreamHub`, loops a 1280x720
+  overlay PNG (station, host, now playing, last approved comment; rewritten atomically, re-read live) and pushes
+  RTMPS to YouTube. Per-channel key `YOUTUBE_STREAM_KEY_<STATION>` wins over the global one; the key is masked in
+  every status and log line. Supervisor restarts a crashed ffmpeg with backoff and kills the whole process group on
+  stop. Modules `youtube_live.py`, `youtube_overlay.py`, `youtube_config.py`; dry run `server/scripts/youtube_dry_run.py`.
+- **Moderated YouTube chat**: `liveChatMessages.list` poller (API key in a header or OAuth, honours
+  `pollingIntervalMillis`, spreads the 10 000 units/day quota until the Pacific reset, stops on `liveChatEnded`,
+  offline or quota). Cascade: deterministic filter (links, abuse, spam, caps, repeats, flood, bans) -> LLM judge
+  (fail-open) -> admin review queue. Only approved messages enter the host-break pipeline as `source=youtube`.
+  Optional replies via `liveChatMessages.insert` behind `YOUTUBE_POST_REPLIES=1` (off by default, OAuth only).
+- **Admin tab "YouTube Live"** (`public/admin-youtube.js`): credential and quota status, per-channel Start/Stop for the
+  stream and chat, live frame preview, masked ffmpeg log, moderation queue with approve/reject/ban, ban list.
+  API under `/radio-api/admin/youtube/*`. Env placeholders in `server/youtube.env.example`.
+- Listener comments now expose `source` (`web` or `youtube`).
+
+### Fixed
+- Admin panel: dashboard KPIs, archive-by-station table and AI cost read the field names the API actually returns
+  (`registered`, `active_plus`, `per_station`, `total_disk_mb`, `current_station`, `estimated_cost_usd`); unix
+  timestamps render as dates instead of 1970; group form sends `id` + `tagline` (was a 422 on create); "Free"
+  resets `plus_days`; FastAPI validation errors show as readable text; leads show industry and team size.
+  Full audit: `docs/ADMIN_AUDIT_2026-12-08.md`.
+
+### Added
 - **"Popularne Gatunki" group (11 stations, first in the list)**: Dance Pop Hity, Boom Bap Bity, Trap & R&B Nocą,
   Nu-Disco Parkiet, Reggaeton Calor, Afrobeats Słońce, Soul & Motown, Bossa Nova Kawiarnia, Reggae Plaża,
   Indie Gitarowo, Rock Klasyka. Chosen from listening-share research (IFPI, Luminate, Spotify PL) crossed with real

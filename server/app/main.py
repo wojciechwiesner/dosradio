@@ -54,6 +54,8 @@ from .catalog import CatalogService
 from .telemetry import TelemetryService
 from .auto_ramowka import RamowkaService, build_ramowka_router
 from .admin_api import build_admin_router
+from .youtube_api import build_youtube_router
+from .youtube_service import YouTubeLiveService
 from .custom_radios import CustomRadioService, build_custom_radios_router
 from .radio_projects import RadioProjectService, build_radio_projects_router
 from .og_preview import build_og_router
@@ -147,6 +149,7 @@ async def lifespan(_: FastAPI):
         tasks.append(asyncio.create_task(prewarm_orbita_voice(gemini.speak, static_audio_dir)))
     yield
     recorder.running = False
+    await youtube_live.shutdown()  # kill restream ffmpeg groups and chat pollers
     for task in tasks:
         task.cancel()
     await gemini.http.aclose()
@@ -193,6 +196,7 @@ app.include_router(build_ramowka_router(
     data_dir=settings.data_dir,
     ramowka_service=ramowka_service,
 ))
+admin_guard: list = []
 app.include_router(build_admin_router(
     db=db,
     access=access,
@@ -201,6 +205,7 @@ app.include_router(build_admin_router(
     telemetry=telemetry,
     ramowka_service=ramowka_service,
     recorder=recorder,
+    guard_out=admin_guard,
 ))
 app.include_router(build_custom_radios_router(custom_radios, access=access))
 app.include_router(build_radio_projects_router(radio_projects, access=access, speak=gemini.speak, audio_dir=settings.data_dir / "audio" / "projects"))
@@ -407,13 +412,24 @@ async def jingle_audio(station_id: str) -> FileResponse:
     return FileResponse(path, media_type="audio/wav", headers={"cache-control": "public, max-age=604800"})
 
 
+stream_hubs: list = []
 app.include_router(
     build_stream_router(
         archives,
         require_access,
         group_resolver=lambda gid: [s["id"] for s in catalog.stations_in_group(gid, only_enabled=True)],
+        hub_out=stream_hubs,
     )
 )
+youtube_live = YouTubeLiveService(  # restream + chat ingest, see README "YouTube Live"
+    db=db,
+    audio_source=lambda sid: stream_hubs[0].stream_for(sid, "ogg").subscribe(),
+    station_lookup=catalog.get_station,
+    work_dir=settings.data_dir / "youtube",
+    generate=gemini.generate_text,
+    host_name=lambda sid: host_for(sid).name,
+)
+app.include_router(build_youtube_router(youtube_live, admin_guard[0]))
 
 @app.api_route("/radio-api/station/{station_id}/next-chunk", methods=["GET", "HEAD"])
 async def next_station_chunk(

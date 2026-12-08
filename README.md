@@ -132,6 +132,41 @@ Strona otwiera się pod `http://localhost:5202`.
 
 ---
 
+## YouTube Live (restream + moderowany czat)
+
+Każda stacja może iść na żywo na swój kanał YouTube: ffmpeg bierze strumień Ogg ze `StreamHub`, dokleja planszę
+1280x720 (nazwa stacji, prowadzący, teraz gra, ostatni zatwierdzony komentarz) i wysyła RTMPS do YouTube.
+Wiadomości z czatu YouTube trafiają do kolejki moderacji. Na antenę idą tylko te zatwierdzone przez admina.
+
+**Przepływ czatu:** `liveChatMessages.list` (poller z limitem quoty i resetem o północy Pacific) -> filtr
+deterministyczny (linki, caps, spam, bany, flood) -> sędzia LLM (fail-open) -> kolejka `review` w zakładce
+**YouTube Live** w `/admin.html` -> admin klika Zatwierdź / Odrzuć / Banuj -> zatwierdzony komentarz wchodzi w
+normalny pipeline wejść prowadzącego (`source=youtube`). Odpowiedzi na czacie (`liveChatMessages.insert`) są
+wyłączone, dopóki nie ustawisz `YOUTUBE_POST_REPLIES=1` (wymaga OAuth).
+
+**Zmienne środowiskowe** (placeholdery w `server/youtube.env.example`):
+
+| Zmienna | Po co |
+|---|---|
+| `YOUTUBE_STREAM_KEY_<STACJA>` / `YOUTUBE_STREAM_KEY` | klucz transmisji per kanał (np. `_DOS_GROOVE`) albo globalny |
+| `YOUTUBE_CHANNELS` | stacje widoczne w zakładce, zanim mają klucz |
+| `YOUTUBE_API_KEY` + `YOUTUBE_VIDEO_ID[_<STACJA>]` lub `YOUTUBE_LIVE_CHAT_ID[_<STACJA>]` | czytanie czatu bez OAuth |
+| `YOUTUBE_OAUTH_CLIENT_ID` / `_CLIENT_SECRET` / `_REFRESH_TOKEN` | czat aktywnej transmisji + odpowiedzi |
+| `YOUTUBE_DAILY_QUOTA`, `YOUTUBE_CHAT_LIST_COST`, `YOUTUBE_FPS`, `YOUTUBE_VIDEO_KBPS`, `YOUTUBE_POST_REPLIES` | strojenie |
+
+**API admina** (nagłówek `X-Admin-Token`, prefiks `/radio-api/admin/youtube`): `GET /status`,
+`POST /channels/{id}/start|stop`, `POST /channels/{id}/chat/start|stop`, `GET /channels/{id}/frame.png`,
+`GET /queue?status=review|yt_blocked|pending|aired|rejected`, `POST /comments/{id}/approve|reject|ban`,
+`DELETE /bans/{author_channel_id}`. Klucz transmisji nigdy nie wychodzi w odpowiedzi ani w logu (maskowany `****`).
+
+**Dry run bez YouTube** (prawdziwy `RestreamManager`, wyjście do pliku zamiast RTMPS):
+```bash
+cd server && python scripts/youtube_dry_run.py /tmp/ytdry
+ffprobe -v error -show_entries stream=codec_name,width,height -of compact /tmp/ytdry/out.flv
+```
+
+---
+
 ## Testy
 
 ```bash
