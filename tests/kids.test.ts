@@ -58,7 +58,7 @@ describe('kids stations wiring', () => {
 
   it('leaves the adult stations on the default negative prompt', () => {
     // Kids and "Popularne Gatunki" carry their own negatives; every other adult station keeps the default.
-    const ownNegative = STATIONS.filter((s) => s.negative && s.group !== 'popularne' && s.group !== 'vocal-moods').map((s) => s.id).sort();
+    const ownNegative = STATIONS.filter((s) => s.negative && s.group !== 'popularne' && s.group !== 'vocal-moods' && s.group !== 'sen' && s.group !== 'spa').map((s) => s.id).sort();
     expect(ownNegative).toEqual([...KIDS_IDS].sort());
     expect(NEGATIVE_PROMPT).not.toContain('scary');
   });

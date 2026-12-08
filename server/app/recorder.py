@@ -17,6 +17,7 @@ from pathlib import Path
 import websockets
 
 from .archive import ArchiveRegistry, TARGET_SEGMENT_SECONDS
+from .brainwave_pulse import PulseLayer, pulse_from_dict
 from .tone_clean import tone_notch_chain
 
 log = logging.getLogger("dosradio.recorder")
@@ -173,6 +174,10 @@ from .vocal_stations import VOCAL_RECORDER_SPECS  # noqa: E402
 STATION_SPECS.update(POPULAR_RECORDER_SPECS)  # "Popularne Gatunki": own negative prompt, some with wordless vocals
 STATION_SPECS.update(VOCAL_RECORDER_SPECS)  # "Wokale i Klimaty": every station in VOCALIZATION mode
 
+from .calm_stations import CALM_RECORDER_SPECS  # noqa: E402
+
+STATION_SPECS.update(CALM_RECORDER_SPECS)  # "Sen" and "Masaż i Spa": one key, muted drums, optional pulse layer
+
 
 def music_generation_config(spec: dict) -> dict:
     """Lyria config for one recording session; vocal stations add wordless vocals (VOCALIZATION mode)."""
@@ -185,7 +190,21 @@ def music_generation_config(spec: dict) -> dict:
     }
     if spec.get("vocal"):
         config["musicGenerationMode"] = "VOCALIZATION"
+    if spec.get("scale"):
+        config["scale"] = spec["scale"]  # calm stations: every note in one consonant key
+    if spec.get("mute_drums"):
+        config["muteDrums"] = True
     return config
+
+
+def pulse_layer_for(spec: dict) -> PulseLayer | None:
+    """Isochronic/binaural layer for stations that enable one; a broken config only logs and records without it."""
+    try:
+        pulse_spec = pulse_from_dict(spec.get("pulse"))
+    except (TypeError, ValueError) as error:
+        log.warning("pulse layer skipped: %s", error)
+        return None
+    return PulseLayer(pulse_spec) if pulse_spec else None
 
 
 def session_temperature() -> float:
@@ -292,6 +311,7 @@ class StationRecorder:
             await ws.send(json.dumps({"playbackControl": "PLAY"}))
 
             pcm_buffer = bytearray()
+            pulse = pulse_layer_for(spec)  # phase-continuous across the whole session
             segments_saved = 0
             while segments_saved < num_segments and self.running:
                 try:
@@ -305,6 +325,8 @@ class StationRecorder:
                     if len(pcm_buffer) >= TARGET_CHUNK_BYTES:
                         slice_bytes = bytes(pcm_buffer[:TARGET_CHUNK_BYTES])
                         del pcm_buffer[:TARGET_CHUNK_BYTES]
+                        if pulse is not None:
+                            slice_bytes = await asyncio.to_thread(pulse.mix, slice_bytes)
                         # Encode to Opus off the event loop: no edge fades, the live mix engine handles transitions
                         opus_data = await asyncio.to_thread(
                             encode_pcm_to_opus, slice_bytes,

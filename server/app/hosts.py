@@ -404,6 +404,10 @@ from .kids_hosts import KIDS_HOSTS  # noqa: E402  (needs Host defined above)
 
 HOSTS.update(KIDS_HOSTS)
 
+from .calm_hosts import CALM_HOSTS  # noqa: E402  (whispering ASMR hosts, own lines per station)
+
+HOSTS.update(CALM_HOSTS)
+
 
 def intro_line(station_id: str) -> str:
     host = host_for(station_id)

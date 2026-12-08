@@ -12,6 +12,7 @@ from .kids import KIDS_BUILTIN_STATIONS, KIDS_GROUP, KIDS_RECORDER_SPECS
 from .popular_genres import POPULAR_BUILTIN_STATIONS, POPULAR_GROUP, POPULAR_RECORDER_SPECS, popular_spec_extras
 from .recorder import STATION_SPECS
 from .vocal_stations import VOCAL_BUILTIN_STATIONS, VOCAL_GROUP, VOCAL_RECORDER_SPECS, vocal_spec_extras
+from .calm_stations import CALM_BUILTIN_STATIONS, CALM_RECORDER_SPECS, SLEEP_GROUP, SPA_GROUP, calm_spec_extras
 
 SLUG_RE = re.compile(r"^[a-z0-9-]{2,48}$")
 
@@ -90,6 +91,8 @@ DEFAULT_GROUPS: list[dict[str, Any]] = [
     KIDS_GROUP,
     POPULAR_GROUP,
     VOCAL_GROUP,
+    SLEEP_GROUP,
+    SPA_GROUP,
 ]
 
 EXISTING_STATION_METADATA: dict[str, dict[str, Any]] = {
@@ -394,10 +397,13 @@ NEW_BUILTIN_STATIONS: list[dict[str, Any]] = [
 ]
 
 
+OWN_GROUP_SPECS = {**KIDS_RECORDER_SPECS, **POPULAR_RECORDER_SPECS, **VOCAL_RECORDER_SPECS, **CALM_RECORDER_SPECS}
+
+
 def _build_default_stations() -> list[dict[str, Any]]:
     stations: list[dict[str, Any]] = []
     for station_id, spec in STATION_SPECS.items():
-        if station_id in KIDS_RECORDER_SPECS or station_id in POPULAR_RECORDER_SPECS or station_id in VOCAL_RECORDER_SPECS:
+        if station_id in OWN_GROUP_SPECS:
             continue  # seeded below with their own group and names
         meta = EXISTING_STATION_METADATA.get(
             station_id,
@@ -430,6 +436,7 @@ def _build_default_stations() -> list[dict[str, Any]]:
     stations.extend([{**st, "enabled": True, "is_builtin": True} for st in KIDS_BUILTIN_STATIONS])
     stations.extend([{**st, "enabled": True, "is_builtin": True} for st in POPULAR_BUILTIN_STATIONS])
     stations.extend([{**st, "enabled": True, "is_builtin": True} for st in VOCAL_BUILTIN_STATIONS])
+    stations.extend([{**st, "enabled": True, "is_builtin": True} for st in CALM_BUILTIN_STATIONS])
     return stations
 
 
@@ -604,6 +611,7 @@ class CatalogService:
                 **({"negative": KIDS_RECORDER_SPECS[st["id"]]["negative"]} if st["id"] in KIDS_RECORDER_SPECS else {}),
                 **popular_spec_extras(st["id"]),
                 **vocal_spec_extras(st["id"]),
+                **calm_spec_extras(st["id"]),
             }
             for st in pub["stations"]
         }

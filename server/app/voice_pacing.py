@@ -3,8 +3,11 @@
 Gemini TTS never receives a host's `style` (it would be read aloud, see GeminiClient.speak), so a
 "slow, deep bedtime storyteller" cannot be asked for in words. Instead the finished WAV is
 post-processed with ffmpeg: the pitch drops by a few semitones and the tempo slows, while the
-loudness stays as normalized. Only voices listed in VOICE_PACING are touched (kids host only);
-every adult host voice passes through byte for byte.
+loudness stays as normalized. Only voices listed in VOICE_PACING are touched (kids host only).
+
+The whispering ASMR hosts (calm_hosts.py) are keyed by their style, not their voice: slower, then
+whispered (voice_whisper.py), then back to the broadcast loudness so the whisper is not buried under
+the music. Every other host passes through byte for byte.
 """
 from __future__ import annotations
 
@@ -14,7 +17,10 @@ import subprocess
 import wave
 
 from . import hosts as _hosts  # noqa: F401  (loads hosts before kids_hosts, avoiding a cycle)
+from .asmr_voice import ASMR_PITCH_SEMITONES, ASMR_STYLES, ASMR_TEMPO
 from .kids_hosts import KIDS_PITCH_SEMITONES, KIDS_TEMPO, KIDS_VOICE
+from .news import normalize_loudness
+from .voice_whisper import whisper_wav
 
 log = logging.getLogger("dosradio.voice_pacing")
 
@@ -71,3 +77,16 @@ def apply_voice_pacing(wav: bytes, voice: str) -> bytes:
     if pacing is None:
         return wav
     return pace_wav(wav, *pacing)
+
+
+def asmr_whisper(wav: bytes, voice: str) -> bytes:
+    """Slow, whispered and loudness-matched WAV for an ASMR host."""
+    paced = pace_wav(wav, ASMR_TEMPO, ASMR_PITCH_SEMITONES.get(voice, 0.0))
+    return normalize_loudness(whisper_wav(paced))
+
+
+def apply_voice_effects(wav: bytes, voice: str, style: str = "") -> bytes:
+    """Whisper for ASMR host styles, pacing for the kids voice, the same bytes for everyone else."""
+    if style in ASMR_STYLES:
+        return asmr_whisper(wav, voice)
+    return apply_voice_pacing(wav, voice)

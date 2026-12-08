@@ -15,6 +15,20 @@ export const MUSIC_GROUPS = [
     stations: ['dreamy-chmury', 'rap-flow', 'eurodance-90s', 'vocal-house-diva', 'vocal-trance-euforia', 'soulful-deep-house', 'hard-dance-vocal'],
   },
   {
+    id: 'sen',
+    name: 'Sen',
+    tagline: 'Hipnotyczne drony, powolne pady i szept na dobranoc',
+    color: '#4f46e5',
+    stations: ['sen-delta', 'sen-theta', 'asmr-sen'],
+  },
+  {
+    id: 'spa',
+    name: 'Masaż i Spa',
+    tagline: 'Kobido, gorące kamienie, relaks i szept ASMR do gabinetu',
+    color: '#0d9488',
+    stations: ['spa-kobido', 'spa-gorace-kamienie', 'spa-relaks', 'asmr-szept'],
+  },
+  {
     id: 'fokus-puls',
     name: 'Fokus i Puls',
     tagline: 'Równy rytm do pracy i skupienia',
@@ -132,6 +146,13 @@ const RAW = [
   ['vocal-trance-euforia','Lena','Vocal Trance Euforia',138,.7,.64,'energia','vocal-moods'],
   ['soulful-deep-house','Helena','Soulful Deep House',120,.52,.5,'chill','vocal-moods'],
   ['hard-dance-vocal','Wiktor','Hard Dance Vocal',150,.82,.58,'energia','vocal-moods'],
+  ['sen-delta','Tymon','Głęboki Sen',60,.1,.2,'chill','sen'],
+  ['sen-theta','Tymon','Senne Fale',60,.14,.24,'chill','sen'],
+  ['asmr-sen','Tymon','ASMR Sen',60,.08,.18,'chill','sen'],
+  ['spa-kobido','Nina','Kobido',62,.2,.3,'chill','spa'],
+  ['spa-gorace-kamienie','Nina','Gorące Kamienie',60,.18,.28,'chill','spa'],
+  ['spa-relaks','Nina','Spa Relaks',64,.22,.32,'chill','spa'],
+  ['asmr-szept','Nina','ASMR Szept',60,.1,.2,'chill','spa'],
 ];
 export const STATIONS = RAW.map(([id, host, name, bpm, density, brightness, cat, group], idx) => ({
   id, host, name, bpm, density, brightness, cat, group, idx,

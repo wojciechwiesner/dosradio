@@ -5,6 +5,7 @@
 
 import { EXTRA_MUSIC_GROUPS, EXTRA_STATIONS } from './extraStations';
 import { KIDS_GROUP, KIDS_STATIONS } from './kidsStations';
+import { CALM_STATIONS, SLEEP_GROUP, SPA_GROUP } from './calmStations';
 import { POPULAR_GROUP, POPULAR_STATIONS } from './popularStations';
 import { VOCAL_GROUP, VOCAL_STATIONS } from './vocalStations';
 
@@ -19,7 +20,9 @@ export type MusicGroupId =
   | 'przestrzenie-b2b'
   | 'dzieci'
   | 'popularne'
-  | 'vocal-moods';
+  | 'vocal-moods'
+  | 'sen'
+  | 'spa';
 
 export interface MusicGroup {
   id: MusicGroupId;
@@ -45,12 +48,18 @@ export interface Station {
   vocal?: boolean;
   /** Host name; voice and manner live on the server (dosradio-api/app/hosts.py). */
   host?: string;
+  /** Lyria Scale enum value (e.g. 'A_MAJOR_G_FLAT_MINOR'): locks the key; calm stations only. */
+  scale?: string;
+  /** Mute Lyria drums (calm stations only). */
+  muteDrums?: boolean;
   enabled?: boolean;
 }
 
 export const MUSIC_GROUPS: MusicGroup[] = [
   POPULAR_GROUP,
   VOCAL_GROUP,
+  SLEEP_GROUP,
+  SPA_GROUP,
   {
     id: 'fokus-puls',
     name: 'Fokus i Puls',
@@ -490,6 +499,7 @@ export const STATIONS: Station[] = [
   ...KIDS_STATIONS,
   ...POPULAR_STATIONS,
   ...VOCAL_STATIONS,
+  ...CALM_STATIONS,
 ];
 
 export const DEFAULT_STATION_ID = 'dos-groove';

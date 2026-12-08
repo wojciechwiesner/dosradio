@@ -10,6 +10,8 @@
 
 const FADE_SAME_S = 0.04;
 const FADE_DIFF_S = 2.4;
+/** Long, smooth crossfade for the calm stations (Sen, Masaż i Spa). */
+export const CALM_CROSSFADE_S = 6;
 
 function isConsecutiveSegment(prev: string | null, next: string | null): boolean {
   if (!prev || !next) return false;
@@ -52,6 +54,8 @@ export class ChunkStreamer {
     private readonly destination: AudioNode,
     private stationId: string,
     private readonly events: ChunkStreamerEvents,
+    /** Fade length between unrelated segments; calm stations pass CALM_CROSSFADE_S. */
+    private readonly crossfadeS: number = FADE_DIFF_S,
   ) {}
 
   get isRunning(): boolean {
@@ -120,8 +124,8 @@ export class ChunkStreamer {
 
     const startAt = Math.max(this.ctx.currentTime + 0.05, this.nextStartTime);
     const duration = chunk.buffer.duration;
-    const inFade = chunk.consecutive ? FADE_SAME_S : Math.min(FADE_DIFF_S, duration * 0.25);
-    const outFade = Math.min(FADE_DIFF_S, duration * 0.25);
+    const inFade = chunk.consecutive ? FADE_SAME_S : Math.min(this.crossfadeS, duration * 0.25);
+    const outFade = Math.min(this.crossfadeS, duration * 0.25);
     fade.gain.setValueAtTime(0, startAt);
     fade.gain.linearRampToValueAtTime(1, startAt + inFade);
     fade.gain.setValueAtTime(1, Math.max(startAt + inFade, startAt + duration - outFade));

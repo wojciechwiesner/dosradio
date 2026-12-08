@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- **"Sen" group (3 stations) and "Masaż i Spa" group (4 stations)**: Głęboki Sen, Senne Fale, ASMR Sen, Kobido,
+  Gorące Kamienie, Spa Relaks, ASMR Szept. Hypnotic, slow and minimal: every station is locked to one Lyria `scale`
+  (major key + relative minor), drums muted (`muteDrums`), major-pentatonic prompts, negatives ban vocals, drums,
+  dissonance and sudden transients. Backend `server/app/calm_stations.py`, Classic `src/radio/calmStations.ts`,
+  Orbita data + PL/EN/RU names, ambient scenes, live Lyria fallback sends `scale`/`muteDrums` (reset for other stations).
+- **Brainwave pulse layer** (`server/app/brainwave_pulse.py`): optional isochronic layer mixed into recorded segments
+  before Opus encoding, carrier tuned to the key root below the tone-notch band, -32 to -36 dB, 30 s fade-in. On by
+  default for sleep (delta 2.5 Hz, theta 5 Hz), off by default for spa alpha 8-10 Hz and ASMR Sen. Invalid specs
+  are logged and recorded without the layer.
+- **Whispering ASMR hosts** Nina (Vindemiatrix, spa stations) and Tymon (Charon, sleep stations) in
+  `server/app/calm_hosts.py`: short lines with long "..." pauses, own greetings per station, never borrowed. Their
+  TTS goes through `voice_pacing.asmr_whisper` (tempo 0.84, `voice_whisper.whisper_wav`, loudnorm to -19 LUFS),
+  keyed by the ASMR style so Ida (also Vindemiatrix) keeps her own voice.
+- **Calm client behaviour**: host filler at most once an hour (first one too), no ad spots, no news/weather/pills,
+  6 s chunk crossfade, and music ducks to 0.12 under the whisper (`CALM_DUCK_LEVEL`; under the regular 0.24 a loud
+  -14 LUFS segment covered the whisper by 0.5-0.9 LU, now the whisper sits about +5 LU above it).
 - **"Wokale i Klimaty" group (7 vocal stations, second in the list)**: Dreamy Chmury, Rap Flow (rap delivery up
   front, distinct from Boom Bap Bity and Trap & R&B Nocą), Eurodance 90s (136 BPM), Vocal House Diva, Vocal Trance
   Euforia, Soulful Deep House and Hard Dance Vocal (the original `hard-dance` station is unchanged). Every station runs
