@@ -8,6 +8,13 @@ export const MUSIC_GROUPS = [
     stations: ['dance-pop-hity', 'boom-bap-bity', 'trap-rnb-noc', 'nu-disco-parkiet', 'reggaeton-calor', 'afrobeats-slonce', 'soul-motown', 'bossa-nova-kawiarnia', 'reggae-plaza', 'indie-gitarowo', 'rock-klasyka'],
   },
   {
+    id: 'vocal-moods',
+    name: 'Wokale i Klimaty',
+    tagline: 'Dreamy, rap, eurodance 90s, vocal house, trance i hard dance z wokalem',
+    color: '#ec4899',
+    stations: ['dreamy-chmury', 'rap-flow', 'eurodance-90s', 'vocal-house-diva', 'vocal-trance-euforia', 'soulful-deep-house', 'hard-dance-vocal'],
+  },
+  {
     id: 'fokus-puls',
     name: 'Fokus i Puls',
     tagline: 'Równy rytm do pracy i skupienia',
@@ -118,6 +125,13 @@ const RAW = [
   ['reggae-plaza','Tadek','Reggae Plaża',76,.5,.55,'chill','popularne'],
   ['indie-gitarowo','Rafał','Indie Gitarowo',122,.58,.62,'fokus','popularne'],
   ['rock-klasyka','Wiktor','Rock Klasyka',120,.7,.6,'energia','popularne'],
+  ['dreamy-chmury','Ida','Dreamy Chmury',92,.4,.52,'chill','vocal-moods'],
+  ['rap-flow','Marta','Rap Flow',92,.6,.5,'energia','vocal-moods'],
+  ['eurodance-90s','Max','Eurodance 90s',136,.74,.72,'energia','vocal-moods'],
+  ['vocal-house-diva','Zosia','Vocal House Diva',124,.66,.66,'energia','vocal-moods'],
+  ['vocal-trance-euforia','Lena','Vocal Trance Euforia',138,.7,.64,'energia','vocal-moods'],
+  ['soulful-deep-house','Helena','Soulful Deep House',120,.52,.5,'chill','vocal-moods'],
+  ['hard-dance-vocal','Wiktor','Hard Dance Vocal',150,.82,.58,'energia','vocal-moods'],
 ];
 export const STATIONS = RAW.map(([id, host, name, bpm, density, brightness, cat, group], idx) => ({
   id, host, name, bpm, density, brightness, cat, group, idx,

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- **"Wokale i Klimaty" group (7 vocal stations, second in the list)**: Dreamy Chmury, Rap Flow (rap delivery up
+  front, distinct from Boom Bap Bity and Trap & R&B Nocą), Eurodance 90s (136 BPM), Vocal House Diva, Vocal Trance
+  Euforia, Soulful Deep House and Hard Dance Vocal (the original `hard-dance` station is unchanged). Every station runs
+  Lyria in `VOCALIZATION` mode; negatives never contain "vocals"/"singing" and prompts never end with "instrumental".
+  Backend `server/app/vocal_stations.py`, Classic `src/radio/vocalStations.ts`, Orbita data + PL/EN/RU names, ambient
+  scenes, borrowed host voices, no donor-archive fallback. Vocals NOT yet proven by a real take (local key invalid).
+- **Kids narrator voice**: kids host Zosia moves from Achernar to Gacrux (deeper, warmer, unused by adult hosts) and
+  every kids TTS WAV is slowed (tempo 0.86) and lowered (-1.5 semitones) in `server/app/voice_pacing.py`; greetings
+  and chatter now open like bedtime fairy tales ("Dawno, dawno temu..."). Adult voices pass through byte for byte.
 - **"Popularne Gatunki" group (11 stations, first in the list)**: Dance Pop Hity, Boom Bap Bity, Trap & R&B Nocą,
   Nu-Disco Parkiet, Reggaeton Calor, Afrobeats Słońce, Soul & Motown, Bossa Nova Kawiarnia, Reggae Plaża,
   Indie Gitarowo, Rock Klasyka. Chosen from listening-share research (IFPI, Luminate, Spotify PL) crossed with real

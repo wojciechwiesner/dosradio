@@ -168,7 +168,10 @@ STATION_SPECS.update(KIDS_RECORDER_SPECS)  # "Dla dzieci": gentle instrumental, 
 
 from .popular_genres import POPULAR_RECORDER_SPECS  # noqa: E402
 
+from .vocal_stations import VOCAL_RECORDER_SPECS  # noqa: E402
+
 STATION_SPECS.update(POPULAR_RECORDER_SPECS)  # "Popularne Gatunki": own negative prompt, some with wordless vocals
+STATION_SPECS.update(VOCAL_RECORDER_SPECS)  # "Wokale i Klimaty": every station in VOCALIZATION mode
 
 
 def music_generation_config(spec: dict) -> dict:

@@ -132,7 +132,7 @@ def test_catalog_seeding_disable_and_custom_station(env_setup):
     catalog: CatalogService = env_setup["catalog"]
     pub = catalog.public_catalog()
 
-    assert len(pub["groups"]) == 10  # + "Dla dzieci" + "Popularne Gatunki"
+    assert len(pub["groups"]) == 11  # + "Dla dzieci" + "Popularne Gatunki" + "Wokale i Klimaty"
     assert len(pub["stations"]) >= 42
 
     station_ids = {s["id"] for s in pub["stations"]}

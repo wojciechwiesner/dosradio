@@ -6,9 +6,9 @@ import { nextBreakAt, msUntilNextBreak, spokenTimePl } from '../src/radio/radioC
 
 describe('AmbiRadio Stations', () => {
   it('loads 56 stations (42 + 3 "Dla dzieci" + 11 "Popularne Gatunki") with unique IDs and hosts', () => {
-    expect(STATIONS.length).toBe(56);
+    expect(STATIONS.length).toBe(63);
     const ids = new Set(STATIONS.map((s) => s.id));
-    expect(ids.size).toBe(56);
+    expect(ids.size).toBe(63);
   });
 
   it('resolves preset station correctly', () => {

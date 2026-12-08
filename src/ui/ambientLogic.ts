@@ -43,6 +43,7 @@ export const GROUP_SCENE: Record<MusicGroupId, SceneId> = {
   'przestrzenie-b2b': 'focus',
   'dzieci': 'aurora',
   'popularne': 'liquid',
+  'vocal-moods': 'aurora',
 };
 
 /** One mood per preset station, so moving between stations actually changes the picture. */
@@ -73,6 +74,9 @@ export const STATION_SCENE: Record<string, SceneId> = {
   'dance-pop-hity': 'laser', 'boom-bap-bity': 'smoke', 'trap-rnb-noc': 'neon', 'nu-disco-parkiet': 'synthwave',
   'reggaeton-calor': 'dunes', 'afrobeats-slonce': 'dunes', 'soul-motown': 'smoke', 'bossa-nova-kawiarnia': 'ocean',
   'reggae-plaza': 'ocean', 'indie-gitarowo': 'nature', 'rock-klasyka': 'laser',
+  // Wokale i Klimaty
+  'dreamy-chmury': 'aurora', 'rap-flow': 'smoke', 'eurodance-90s': 'synthwave', 'vocal-house-diva': 'liquid',
+  'vocal-trance-euforia': 'warp', 'soulful-deep-house': 'candle', 'hard-dance-vocal': 'laser',
 };
 
 const NAME_HINTS: Array<[RegExp, SceneId]> = [
