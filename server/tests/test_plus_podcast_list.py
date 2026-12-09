@@ -17,14 +17,28 @@ def _generate(plus_client, topic: str = "Sen i produktywność") -> dict:
     return plus_client.post("/radio-api/plus/podcast", json={"topic": topic}).json()
 
 
-def test_list_gated_for_anonymous_and_free(client):
+def test_list_gated_for_anonymous_open_for_registered(client):
+    """Anonymous without Plus: 402. A registered account sees its list even without Plus."""
     assert client.get(LIST_URL).status_code == 402
     client.post("/radio-api/register", json={"email": "free@example.com", "password": "dlugiehaslo1"})
     from app.main import db
     with db.connect() as conn:
         conn.execute("UPDATE users SET email_verified = 1 WHERE email = 'free@example.com'")
     client.post("/radio-api/login", json={"email": "free@example.com", "password": "dlugiehaslo1"})
-    assert client.get(LIST_URL).status_code == 402
+    assert client.get(LIST_URL).json() == {"podcasts": []}
+    assert client.post("/radio-api/plus/podcast", json={}).status_code == 402
+
+
+def test_expired_plus_keeps_list_but_blocks_playback(plus_client, fake_gemini):
+    manifest = _generate(plus_client)
+    from app.main import db
+    with db.connect() as conn:  # Plus ran out yesterday
+        conn.execute("UPDATE users SET plus_until = 1 WHERE plan = 'plus'")
+    assert plus_client.get("/radio-api/me").json()["plus"] is False
+    items = plus_client.get(LIST_URL).json()["podcasts"]
+    assert [item["id"] for item in items] == [manifest["id"]]
+    assert plus_client.get(f"/radio-api/plus/podcast/{manifest['id']}").status_code == 402
+    assert plus_client.post("/radio-api/plus/podcast", json={"topic": "x"}).status_code == 402
 
 
 def test_generated_podcast_appears_even_from_cache(plus_client, fake_gemini):

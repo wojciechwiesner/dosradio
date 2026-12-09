@@ -234,8 +234,13 @@
     </section>
 
     <!-- AmbiRadio Plus: własne źródła wiadomości i podcasty w duecie -->
-    <section class="section" id="plusPanel" hidden aria-labelledby="plusHead">
+    <section class="section" id="plusPanel" aria-labelledby="plusHead">
       <div class="section-head"><h2 id="plusHead"><span class="section-no">05</span>Twoje źródła</h2><span>AmbiRadio Plus · własne wiadomości i podcasty w duecie</span></div>
+      <div class="plus-lock" id="plusLock" role="status" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        <span id="plusLockText">Te funkcje są częścią AmbiRadio Plus.</span>
+        <button type="button" class="btn primary" id="plusLockBtn">Zobacz Plus</button>
+      </div>
       <div class="plus-box">
         <form id="plusPrefsForm" class="plus-form" novalidate>
           <label class="plus-field" for="plusKeywords">Słowa kluczowe (maks. 20, oddzielone przecinkiem)

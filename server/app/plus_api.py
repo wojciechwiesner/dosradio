@@ -82,6 +82,22 @@ def build_plus_router(access: AccessService, db: Database, news: NewsService,
             raise HTTPException(401, "Sesja nieprawidłowa. Zaloguj się ponownie.")
         return owner_id
 
+    def require_list_owner(request: Request) -> int:
+        """Lists stay readable after Plus ends: Plus owner, else the registered account's id.
+
+        Generating and playing still go through require_plus, so an expired account sees its
+        podcasts and gets the Plus notice only when it tries to use them."""
+        ip = client_ip({k.lower(): v for k, v in request.headers.items()},
+                       request.client.host if request.client else None)
+        current = access.resolve(request.cookies, ip)
+        if current.plus:
+            return require_plus(request)
+        if current.registered and current.email:
+            user = db.find_user_by_email(current.email)
+            if user is not None:
+                return int(user["id"])
+        raise HTTPException(402, PLUS_MESSAGE)
+
     # --- podcasts ---------------------------------------------------------------
     @router.post("/podcast")
     async def create_podcast(body: PodcastRequest, request: Request) -> Any:
@@ -123,7 +139,7 @@ def build_plus_router(access: AccessService, db: Database, news: NewsService,
     @router.get("/podcasts")
     def my_podcasts(request: Request) -> dict:
         """The caller's podcasts (Plus panel + website links), newest first."""
-        return {"podcasts": list_user_podcasts(db, podcasts, require_plus(request))}
+        return {"podcasts": list_user_podcasts(db, podcasts, require_list_owner(request))}
 
     @router.get("/podcast/{episode_id}")
     def get_podcast(episode_id: str, request: Request) -> dict:

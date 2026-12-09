@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Changed
+- **Plus panel stays visible when Plus ends**: "Twoje źródła", the podcast generator and "Moje podcasty" no longer
+  disappear for listeners without Plus. A Plus notice (`#plusLock`, "Zobacz Plus" opens the plans) shows instead,
+  and every action (generate, play, save sources, digest, YouTube pill) flashes it and stops before any request.
+  `GET /radio-api/plus/podcasts` now lists a registered account's podcasts without Plus; generating and playing
+  still answer 402.
+
 ### Added
 - **"Sen" group (3 stations) and "Masaż i Spa" group (4 stations)**: Głęboki Sen, Senne Fale, ASMR Sen, Kobido,
   Gorące Kamienie, Spa Relaks, ASMR Szept. Hypnotic, slow and minimal: every station is locked to one Lyria `scale`

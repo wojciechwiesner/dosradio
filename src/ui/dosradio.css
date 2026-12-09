@@ -303,6 +303,14 @@ select:focus, .settings input[type='text']:focus, .mood-form input:focus, .dialo
 .empty { color: var(--faint); font: var(--fs-14)/1.5 var(--font-mono); padding: var(--s-2); border: 1px dashed var(--line-strong); }
 
 /* ---------- Plus panel (moved here from index.html) ---------- */
+.plus-lock { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; margin-bottom: var(--s-2);
+  border: 1px solid var(--accent); padding: var(--s-2) var(--s-3); font-size: var(--fs-14); color: var(--dim); }
+.plus-lock[hidden] { display: none; }
+.plus-lock svg { width: 18px; height: 18px; flex: none; color: var(--accent); }
+.plus-lock span { flex: 1 1 16rem; }
+.plus-lock.nudge { animation: plus-lock-nudge 0.6s ease-out; }
+@keyframes plus-lock-nudge { 0% { background: var(--accent); color: var(--on-accent, #fff); } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .plus-lock.nudge { animation: none; } }
 .plus-box { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); border: 1px solid var(--line); padding: var(--s-3); }
 .plus-form { display: grid; gap: var(--s-2); align-content: start; }
 .plus-field { display: grid; gap: var(--s-1); font-size: var(--fs-14); color: var(--dim); }

@@ -36,6 +36,8 @@ export interface PillOptions {
   onStatus: (text: string, isError?: boolean) => void;
   /** Puts the finished pill into the radio programme (starts the radio when it is not playing). */
   enqueue: (pill: { id: string; title: string; parts: PillPart[] }) => Promise<void>;
+  /** Plus gate from plus.ts: false shows the Plus notice and the action does not run. */
+  requirePlus?: () => boolean;
 }
 
 const STATUS_COPY: Record<'queued' | 'working', string> = {
@@ -170,6 +172,7 @@ export function summarizeBatch(results: BatchResult[]): string {
 }
 
 async function handleBatch(text: HTMLTextAreaElement, trigger: HTMLButtonElement, summary: HTMLElement): Promise<void> {
+  if (options.requirePlus && !options.requirePlus()) return;
   if (!text.value.trim()) {
     summary.textContent = 'Wklej przynajmniej jeden link.';
     return;
@@ -261,6 +264,7 @@ function showSource(state: PillState): void {
 
 async function handleSubmit(): Promise<void> {
   if (busy) return;
+  if (options.requirePlus && !options.requirePlus()) return;
   const url = urlInput.value.trim();
   if (!/^https?:\/\//i.test(url)) {
     setProgress('Wklej link do odcinka albo kanału na YouTube (zaczyna się od https://).', true);

@@ -26,9 +26,11 @@ describe('daily podcast limit (HTTP 429)', () => {
   });
 
   it('the Plus panel shows the 429 message in its status area and re-enables the button', async () => {
-    const { initPlus } = await import('../src/ui/plus');
+    const { initPlus, refreshPlusPanel } = await import('../src/ui/plus');
     const onStatus = vi.fn();
     initPlus({ onStatus, stopRadio: vi.fn(), enqueuePill: vi.fn() });
+    void refreshPlusPanel(true).catch(() => undefined); // Plus listener; the panel calls 429 the same way
+    onStatus.mockClear();
     document.getElementById('podcastForm')!.dispatchEvent(new Event('submit', { cancelable: true }));
     await vi.waitFor(() => expect(onStatus).toHaveBeenCalledWith(LIMIT_TEXT, true));
     expect((document.getElementById('podcastBtn') as HTMLButtonElement).disabled).toBe(false);

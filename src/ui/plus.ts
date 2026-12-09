@@ -1,8 +1,8 @@
 /**
  * AmbiRadio Plus panel: "Twoje źródła" (own keywords + RSS feeds), the duet podcast
- * generator (with radio bumpers) and the YouTube pill form from pill.ts. Mounted for
- * Plus subscribers only; non-Plus listeners never see the panel, and the server gates
- * every /radio-api/plus route anyway.
+ * generator (with radio bumpers) and the YouTube pill form from pill.ts. Always visible:
+ * without Plus the panel and "Moje podcasty" stay on the page and every action shows the
+ * Plus notice (#plusLock) instead; the server gates every /radio-api/plus route anyway.
  */
 import { getSharedAudioContext } from '../audio/iosAudioUnlock';
 import { radioApi, type DigestStory, type PodcastListItem, type PodcastManifest } from '../radio/radioApi';
@@ -133,6 +133,43 @@ const $ = <T extends HTMLElement>(id: string): T => {
 
 let options: PlusOptions;
 let digestParts: AudioPart[] = [];
+/** Last known Plus state from /radio-api/me; the panel stays visible either way. */
+let hasPlus = false;
+
+export const PLUS_LOCK_TEXT = 'Ta funkcja jest częścią AmbiRadio Plus. Twoje podcasty czekają: wróć do Plus, żeby je generować i odtwarzać.';
+
+/** Opens the Plus plans modal owned by billing.ts (separate module: we click its badge). */
+function openPlans(): void {
+  document.getElementById('drplus-badge')?.click();
+}
+
+/**
+ * Gate for every Plus action. Without Plus it shows the notice next to the panel, flashes it
+ * and returns false; the server still answers 402 on its own.
+ */
+function requirePlus(): boolean {
+  if (hasPlus) return true;
+  showLock(true);
+  const lock = document.getElementById('plusLock');
+  if (lock) {
+    lock.classList.remove('nudge');
+    void lock.offsetWidth; // restart the animation
+    lock.classList.add('nudge');
+    lock.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  options?.onStatus(PLUS_LOCK_TEXT, true);
+  return false;
+}
+
+function showLock(visible: boolean): void {
+  const lock = document.getElementById('plusLock');
+  if (lock) lock.hidden = !visible;
+}
+
+/** A 402 from /radio-api/plus/* means Plus ran out mid-session: switch to the locked state. */
+function isPlusRequired(error: unknown): boolean {
+  return error instanceof Error && error.message.includes('AmbiRadio Plus');
+}
 
 export function isPlusAudioPlaying(): boolean {
   return player.isPlaying;
@@ -145,17 +182,25 @@ export function stopPlusAudio(): void {
 export function initPlus(events: PlusOptions): void {
   options = events;
   $<HTMLButtonElement>('podcastBtn').innerHTML = `${MIC_SVG} Wygeneruj podcast`;
-  $('plusPrefsForm').addEventListener('submit', (event) => { event.preventDefault(); void savePreferences(); });
-  $('podcastForm').addEventListener('submit', (event) => { event.preventDefault(); void handlePodcast(); });
-  $('plusDigestPlay').addEventListener('click', () => void playDigest());
-  initPill({ onStatus: events.onStatus, enqueue: events.enqueuePill });
+  $('plusPrefsForm').addEventListener('submit', (event) => { event.preventDefault(); if (requirePlus()) void savePreferences(); });
+  $('podcastForm').addEventListener('submit', (event) => { event.preventDefault(); if (requirePlus()) void handlePodcast(); });
+  $('plusDigestPlay').addEventListener('click', () => { if (requirePlus()) void playDigest(); });
+  document.getElementById('plusLockBtn')?.addEventListener('click', openPlans);
+  initPill({ onStatus: events.onStatus, enqueue: events.enqueuePill, requirePlus });
 }
 
-/** Called by the page whenever /radio-api/me changes; shows the panel for Plus only. */
+/**
+ * Called by the page whenever /radio-api/me changes. The panel and "Moje podcasty" stay visible
+ * without Plus; using them shows the Plus notice instead of hiding the section.
+ */
 export async function refreshPlusPanel(plus: boolean): Promise<void> {
-  $('plusPanel').hidden = !plus;
+  hasPlus = plus;
+  $('plusPanel').hidden = false;
+  showLock(!plus);
   if (!plus) {
     stopPlusAudio();
+    $('plusDigestPlay').hidden = true;
+    await refreshPodcastList(); // expired accounts still see their podcasts (play asks for Plus)
     return;
   }
   try {
@@ -164,6 +209,7 @@ export async function refreshPlusPanel(plus: boolean): Promise<void> {
     $<HTMLTextAreaElement>('plusFeeds').value = prefs.rss_feeds.join('\n');
     await renderDigest();
   } catch (error) {
+    if (isPlusRequired(error)) { hasPlus = false; showLock(true); return; }
     options.onStatus((error as Error).message, true);
   }
   await refreshPodcastList();
@@ -339,6 +385,7 @@ async function refreshPodcastList(): Promise<void> {
   try {
     renderPodcastList($('myPodcasts'), await radioApi.myPodcasts(), (item) => void playListed(item));
   } catch (error) {
+    if (isPlusRequired(error)) return; // anonymous without Plus: the empty list stays as is
     options.onStatus((error as Error).message, true);
   }
 }
@@ -350,6 +397,7 @@ async function playListed(item: PodcastListItem): Promise<void> {
     options.onStatus('Zatrzymano podcast — gra Twoja stacja.');
     return;
   }
+  if (!requirePlus()) return;
   try {
     await playManifest(item, undefined);
   } catch (error) {
