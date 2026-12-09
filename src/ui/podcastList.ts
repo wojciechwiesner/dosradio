@@ -111,7 +111,7 @@ export function renderPodcastList(
   for (const item of items) list.append(buildRow(item, onPlay, actions));
 }
 
-export const SHARED_EMPTY_TEXT = 'Nikt jeszcze nie udostępnił podcastu na ten temat.';
+export const SHARED_EMPTY_TEXT = 'Brak udostępnionych podcastów. Udostępnij swój przyciskiem „Udostępnij wszystkim”.';
 
 /** "Udostępnione" list: public podcasts from other listeners (search results). */
 export function renderSharedList(

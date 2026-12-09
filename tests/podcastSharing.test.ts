@@ -83,7 +83,7 @@ describe('podcast list: share actions and badges', () => {
     expect(list.textContent).toContain('od: bob');
     expect(list.textContent).toContain('Zapisz na mojej liście');
     renderSharedList(list, [], vi.fn());
-    expect(list.textContent).toContain('Nikt jeszcze nie udostępnił');
+    expect(list.textContent).toContain('Brak udostępnionych podcastów');
   });
 });
 
