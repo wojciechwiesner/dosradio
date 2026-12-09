@@ -43,7 +43,10 @@ from .popular_genres import POPULAR_STATION_IDS
 from .vocal_stations import VOCAL_STATION_IDS
 from .personal_news import PersonalNews
 from .podcast import PodcastService
+from .podcast_list import list_user_podcasts
 from .podcast_quota import PodcastQuota
+from .podcast_sharing import PodcastSharing
+from .podcast_sharing_api import build_podcast_sharing_router
 from .plus_api import build_plus_router
 from .host_clips import build_router as build_host_clips_router
 from .weather import WeatherService
@@ -97,6 +100,8 @@ recorder = StationRecorder(
 )
 mood_recorder = MoodRecorder(settings.gemini_api_key)
 podcasts = PodcastService(gemini, settings.data_dir / "podcasts", archives)
+podcast_sharing = PodcastSharing(db, podcasts.load_manifest, generate=gemini.generate_text)
+podcasts.protect = podcast_sharing.protected_ids  # shared/public episodes survive disk eviction
 podcast_quota = PodcastQuota(db)  # one daily limit shared by the Plus panel and website links
 kids_stories = KidsStoryService(gemini, settings.data_dir / "kids_stories")  # "Bajka na dobranoc"
 personal = PersonalNews(db, news)
@@ -174,7 +179,7 @@ async def device_cors(request: Request, call_next):
 
 
 app.include_router(build_router(access))
-app.include_router(build_plus_router(access, db, news, podcasts, personal, quota=podcast_quota))
+app.include_router(build_plus_router(access, db, news, podcasts, personal, quota=podcast_quota, sharing=podcast_sharing))
 app.include_router(build_host_clips_router(gemini.speak, static_audio_dir))
 app.include_router(build_orbita_voice_router(gemini.speak, static_audio_dir))
 app.include_router(
@@ -431,6 +436,15 @@ youtube_live = YouTubeLiveService(  # restream + chat ingest, see README "YouTub
     host_name=lambda sid: host_for(sid).name,
 )
 app.include_router(build_youtube_router(youtube_live, admin_guard[0]))
+
+
+def _owns_episode(user_id: int, episode_id: str) -> bool:
+    """A listener may share a podcast only if it is on their own list (generated or website link)."""
+    return any(item["id"] == episode_id and item.get("source") != "shared"
+               for item in list_user_podcasts(db, podcasts, user_id))
+
+
+app.include_router(build_podcast_sharing_router(access, db, podcasts, podcast_sharing, admin_guard[0], _owns_episode))
 
 @app.api_route("/radio-api/station/{station_id}/next-chunk", methods=["GET", "HEAD"])
 async def next_station_chunk(

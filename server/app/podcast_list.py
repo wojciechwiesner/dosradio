@@ -13,6 +13,7 @@ STATUS_GENERATING = "generating"
 STATUS_FAILED = "failed"
 SOURCE_PLUS = "plus"
 SOURCE_LINK = "link"
+SOURCE_SHARED = "shared"
 
 
 def _link_drops(db: Database, user_id: int, limit: int) -> list[dict[str, Any]]:
@@ -50,8 +51,11 @@ def _link_item(drop: dict[str, Any], manifest: dict | None) -> dict[str, Any] | 
     return item
 
 
-def list_user_podcasts(db: Database, podcasts: PodcastService, user_id: int) -> list[dict[str, Any]]:
-    """Newest first, deduplicated by episode id, ready ones only if the manifest still loads."""
+def list_user_podcasts(db: Database, podcasts: PodcastService, user_id: int, sharing: Any = None) -> list[dict[str, Any]]:
+    """Newest first, deduplicated by episode id, ready ones only if the manifest still loads.
+
+    With ``sharing`` (PodcastSharing): own rows carry ``share_status`` / ``share_token`` and
+    podcasts other people sent land here as ``source = "shared"`` with ``from_name``."""
     items: dict[str, dict[str, Any]] = {}
     for drop in _link_drops(db, user_id, MAX_EPISODES_KEPT):
         manifest = podcasts.load_manifest(drop["podcast_id"]) if drop["podcast_id"] else None
@@ -67,4 +71,19 @@ def list_user_podcasts(db: Database, podcasts: PodcastService, user_id: int) -> 
             items[episode_id] = _plus_item(manifest, added_at)
         elif existing["source"] == SOURCE_LINK:  # keep link metadata, but the newer date wins
             existing["created_at"] = max(existing["created_at"], added_at)
+    if sharing is not None:
+        states = sharing.owner_states(user_id)
+        for episode_id, item in items.items():
+            state = states.get(episode_id)
+            if state:
+                item["share_status"], item["share_token"] = state["status"], state["token"]
+        for row in sharing.inbox(user_id):
+            if row["episode_id"] in items:
+                continue  # already mine
+            manifest = podcasts.load_manifest(row["episode_id"])
+            if manifest is None:
+                continue
+            item = _plus_item(manifest, float(row["added_at"]))
+            item.update(source=SOURCE_SHARED, from_name=row["from_name"], share_token=row["token"])
+            items[row["episode_id"]] = item
     return sorted(items.values(), key=lambda item: item["created_at"], reverse=True)

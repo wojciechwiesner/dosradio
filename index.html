@@ -273,9 +273,37 @@
           Wygeneruj podcast
         </button>
       </form>
+      <div class="plus-break" id="podcastBreakBar">
+        <button type="button" class="btn" id="podcastSkipBreak" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 4 10 8-10 8z"/><path d="M19 5v14"/></svg>
+          Pomiń przerwę muzyczną
+        </button>
+      </div>
       <div class="plus-podcasts" aria-labelledby="myPodcastsHead">
         <h3 id="myPodcastsHead" class="plus-podcasts-head">Moje podcasty</h3>
         <ul class="plus-podcast-list" id="myPodcasts"><li class="empty">Tu pojawią się Twoje podcasty.</li></ul>
+      </div>
+      <form class="plus-share" id="podcastShareForm" hidden aria-labelledby="podcastShareHead">
+        <h3 id="podcastShareHead" class="plus-podcasts-head">Udostępnij: <span id="podcastShareTitle"></span></h3>
+        <label class="plus-field" for="podcastShareEmail">E-mail konta AmbiRadio (opcjonalnie): podcast od razu pojawi się na jego liście
+          <input type="email" id="podcastShareEmail" maxlength="200" placeholder="np. ola@example.com" autocomplete="email" />
+        </label>
+        <div class="plus-share-row">
+          <input type="text" id="podcastShareLink" readonly aria-label="Link do podcastu" />
+          <button type="button" class="btn" id="podcastShareCopy">Kopiuj link</button>
+          <button type="submit" class="btn primary" id="podcastShareSend">Wyślij</button>
+          <button type="button" class="btn" id="podcastShareClose">Zamknij</button>
+        </div>
+        <p class="plus-share-info" id="podcastShareInfo" role="status"></p>
+      </form>
+      <div class="plus-podcasts" aria-labelledby="sharedPodcastsHead">
+        <h3 id="sharedPodcastsHead" class="plus-podcasts-head">Udostępnione</h3>
+        <form class="plus-search" id="sharedSearchForm" role="search">
+          <label class="sr-only" for="sharedSearch">Szukaj w udostępnionych podcastach</label>
+          <input type="search" id="sharedSearch" maxlength="80" placeholder="Szukaj po temacie, tytule albo autorze" />
+          <button type="submit" class="btn">Szukaj</button>
+        </form>
+        <ul class="plus-podcast-list" id="sharedPodcasts"><li class="empty">Ładuję udostępnione podcasty...</li></ul>
       </div>
     </section>
 

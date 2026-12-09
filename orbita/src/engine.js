@@ -6,6 +6,10 @@ import { DemoSynth, LiveMusic } from './audio.js';
 import { TrialEnded } from './api.js';
 import { introScript } from './content.js';
 
+/** Podcast inside the programme: real station-music breaks between spoken parts.
+ *  Mirrors src/radio/podcastProgramme.ts (PODCAST_BREAK_MS); keep both in sync. */
+export const PODCAST_BREAKS_MS = { afterIntro: 45_000, betweenParts: 180_000 };
+
 const MIN = 60000, FIRST_BREAK = 5 * MIN, AFTER_BREAK_GAP = 45000, NEWS_REFRESH = 10 * MIN, HOURLY_MAX = 4 * MIN;
 const hourKey = d => `${d.toDateString()}T${d.getHours()}`;
 const hasHeadline = s => !!s.headline;
@@ -422,10 +426,20 @@ export class RadioEngine {
     this.events.onHost(null);
     this.core.duck(1, 0.9);
     this.setMode('music');
-    this.events.onPodcastHud?.({ phase: label, title, subtitle: `Gramy muzykę ze stacji ${stationName(this.station)} przed kolejną częścią audycji`, canSkipBreak: true });
+    const until = Date.now() + ms;
+    const hud = () => {
+      const left = Math.max(0, Math.round((until - Date.now()) / 1000));
+      const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+      this.events.onPodcastHud?.({ phase: label, title, subtitle: `Gramy muzykę ze stacji ${stationName(this.station)}. Kolejna część audycji za ${clock}`, canSkipBreak: true });
+    };
+    hud();
     await new Promise(res => {
-      const tm = setTimeout(res, ms);
-      this._skipInterlude = () => { clearTimeout(tm); res(); };
+      const tick = setInterval(() => {
+        if (myEpoch !== this.voiceEpoch || !this.podcastActive || !this.playing) { clearInterval(tick); clearTimeout(tm); res(); return; }
+        hud();
+      }, 1000);
+      const tm = setTimeout(() => { clearInterval(tick); res(); }, ms);
+      this._skipInterlude = () => { clearInterval(tick); clearTimeout(tm); res(); };
     });
     this._skipInterlude = null;
     if (myEpoch !== this.voiceEpoch || !this.podcastActive || !this.playing) return false;
@@ -524,17 +538,17 @@ export class RadioEngine {
 
         /* Musical breathers + Ciekawostka/Spot between show chapters */
         if (seg.key === 'intro' && segments.length > 2) {
-          const ok = await this._musicInterlude(2800, 'WEJŚCIE MUZYCZNE', pod.title, myEpoch);
+          const ok = await this._musicInterlude(PODCAST_BREAKS_MS.afterIntro, 'WEJŚCIE MUZYCZNE', pod.title, myEpoch);
           if (!ok) break;
         } else if (seg.key === 'part_1' && sIdx < segments.length - 1) {
-          const ok = await this._musicInterlude(7500, 'PRZERWA MUZYCZNA · PO CZĘŚCI 1', pod.title, myEpoch);
+          const ok = await this._musicInterlude(PODCAST_BREAKS_MS.betweenParts, 'PRZERWA MUZYCZNA · PO CZĘŚCI 1', pod.title, myEpoch);
           if (!ok) break;
           if (!spotPlayed) {
             spotPlayed = true;
             await this._playMidShowSpotIfEligible(pod.title, myEpoch);
           }
         } else if (seg.key === 'part_2' && sIdx < segments.length - 1) {
-          const ok = await this._musicInterlude(6500, 'PRZERWA MUZYCZNA · PRZED FINAŁEM', pod.title, myEpoch);
+          const ok = await this._musicInterlude(PODCAST_BREAKS_MS.betweenParts, 'PRZERWA MUZYCZNA · PRZED FINAŁEM', pod.title, myEpoch);
           if (!ok) break;
         }
       }

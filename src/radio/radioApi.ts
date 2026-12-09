@@ -42,8 +42,9 @@ export interface NewsDigest {
 }
 
 export interface PodcastPart {
-  kind: 'voice' | 'music';
+  kind: 'voice' | 'music' | 'bumper';
   url: string;
+  section?: string;
 }
 
 export interface PodcastManifest {
@@ -55,18 +56,42 @@ export interface PodcastManifest {
   parts: PodcastPart[];
 }
 
-/** One row of "Moje podcasty": a Plus-panel podcast or a podcast made from a website link. */
+/** One row of "Moje podcasty": a Plus-panel podcast, a website-link podcast or one someone shared with me. */
 export interface PodcastListItem {
   id: string;
   title: string;
   summary: string;
   created_at: number;
   parts: PodcastPart[];
-  source: 'plus' | 'link';
+  source: 'plus' | 'link' | 'shared';
   status: 'ready' | 'generating' | 'failed';
   site_title?: string;
   source_url?: string;
   share_path?: string;
+  /** Own podcasts: private | public | review | rejected | hidden (absent = never shared). */
+  share_status?: 'private' | 'public' | 'review' | 'rejected' | 'hidden';
+  share_token?: string;
+  /** source = shared: who sent it. */
+  from_name?: string;
+}
+
+/** A podcast on the public "Udostępnione" list. */
+export interface SharedPodcast {
+  id: string;
+  title: string;
+  summary: string;
+  owner_name: string;
+  token: string;
+  plays: number;
+  published_at: number;
+}
+
+export interface ShareResult {
+  token: string;
+  share_path: string;
+  delivered?: boolean;
+  status: string;
+  message?: string;
 }
 
 export interface HostClips {
@@ -244,6 +269,23 @@ export const radioApi = {
   kidsStory: (body: KidsStoryBody) => postJson<KidsStoryManifest>('/radio-api/kids/story', body),
   kidsQuota: () => request<KidsStoryQuota>('/radio-api/kids/quota'),
   myPodcasts: async () => (await request<{ podcasts: PodcastListItem[] }>('/radio-api/plus/podcasts')).podcasts,
+  // --- podcast sharing ---
+  sharePodcast: (episodeId: string, email = '') =>
+    postJson<ShareResult>(`/radio-api/plus/podcast/${encodeURIComponent(episodeId)}/share`, email ? { email } : {}),
+  publishPodcast: (episodeId: string) =>
+    postJson<ShareResult>(`/radio-api/plus/podcast/${encodeURIComponent(episodeId)}/publish`, {}),
+  unpublishPodcast: (episodeId: string) =>
+    request<{ ok: boolean }>(`/radio-api/plus/podcast/${encodeURIComponent(episodeId)}/publish`, { method: 'DELETE' }),
+  removeSharedPodcast: (episodeId: string) =>
+    request<{ ok: boolean }>(`/radio-api/plus/podcasts/shared/${encodeURIComponent(episodeId)}`, { method: 'DELETE' }),
+  sharedPodcasts: async (query = '') =>
+    (await request<{ podcasts: SharedPodcast[] }>(`/radio-api/podcasts/shared?${new URLSearchParams({ q: query })}`)).podcasts,
+  sharedPodcast: async (token: string) =>
+    (await request<{ podcast: SharedPodcast }>(`/radio-api/podcasts/shared/${encodeURIComponent(token)}`)).podcast,
+  claimSharedPodcast: (token: string) =>
+    postJson<{ podcast: SharedPodcast; own: boolean }>(`/radio-api/podcasts/shared/${encodeURIComponent(token)}/claim`),
+  podcastManifest: (episodeId: string) =>
+    request<PodcastManifest>(`/radio-api/plus/podcast/${encodeURIComponent(episodeId)}`),
   /** Host jingles and chatter for a station; null when the endpoint is missing or fails. */
   hostClips: async (stationId: string): Promise<HostClips | null> => {
     try {

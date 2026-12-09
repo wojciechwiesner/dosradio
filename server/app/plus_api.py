@@ -63,7 +63,8 @@ class PreferencesBody(BaseModel):
 
 def build_plus_router(access: AccessService, db: Database, news: NewsService,
                       podcasts: PodcastService, personal: PersonalNews,
-                      pills: PillService | None = None, quota: PodcastQuota | None = None) -> APIRouter:
+                      pills: PillService | None = None, quota: PodcastQuota | None = None,
+                      sharing: Any = None) -> APIRouter:
     quota = quota or PodcastQuota(db)
     if pills is None:  # shares the podcast client, archive and (late-bound) process runner
         pills = PillService(podcasts.client, podcasts.dir.parent / "pills", podcasts.archives,
@@ -139,7 +140,7 @@ def build_plus_router(access: AccessService, db: Database, news: NewsService,
     @router.get("/podcasts")
     def my_podcasts(request: Request) -> dict:
         """The caller's podcasts (Plus panel + website links), newest first."""
-        return {"podcasts": list_user_podcasts(db, podcasts, require_list_owner(request))}
+        return {"podcasts": list_user_podcasts(db, podcasts, require_list_owner(request), sharing)}
 
     @router.get("/podcast/{episode_id}")
     def get_podcast(episode_id: str, request: Request) -> dict:

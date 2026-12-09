@@ -16,6 +16,7 @@ import shutil
 import time
 from datetime import date
 from pathlib import Path
+from typing import Callable
 
 from .archive import ArchiveRegistry
 from .bumpers import Runner, make_voiced_bumper, subprocess_runner
@@ -123,6 +124,8 @@ class PodcastService:
         self.station_id = station_id
         self.dir = podcasts_dir
         self.dir.mkdir(parents=True, exist_ok=True)
+        # Set by podcast_sharing: ids of shared/public episodes that eviction must keep.
+        self.protect: Callable[[], set[str]] | None = None
 
     # --- episode cache -------------------------------------------------------
     def episode_id(self, topic: str | None) -> str:
@@ -278,6 +281,10 @@ class PodcastService:
         return runs
 
     def _evict_old_episodes(self) -> None:
+        """Keep the newest MAX_EPISODES_KEPT; episodes someone shared (``self.protect``) are kept too."""
+        protected = self.protect() if self.protect is not None else set()
         episodes = sorted(self.dir.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True)
         for old in episodes[MAX_EPISODES_KEPT:]:
+            if old.name in protected:
+                continue
             shutil.rmtree(old, ignore_errors=True)

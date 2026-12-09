@@ -17,7 +17,7 @@ export const CHOOSE_PARAM = 'wersja';
 export const CHOOSE_VALUE = 'wybierz';
 export const CHANGE_VERSION_URL = `/?${CHOOSE_PARAM}=${CHOOSE_VALUE}`;
 /** Links that must land in Classic as they are (e-mail verification, Stripe return, embedded views). */
-const PASS_THROUGH_PARAMS = ['verify', 'billing', 'view', 'ramowka', 'embed'];
+const PASS_THROUGH_PARAMS = ['verify', 'billing', 'view', 'ramowka', 'embed', 'podcast'];
 
 export function loadUiVersion(storage: StorageLike): UiVersion | null {
   try {

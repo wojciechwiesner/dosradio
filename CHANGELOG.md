@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Added
+- **Podcasts inside the programme**: a podcast now plays in chapters (opening, three parts, outro) with real
+  station-music breaks between them: 45 s after the opening, 3 min between parts, "Ciekawostka" after the first
+  break. A countdown shows in the status line (Classic) and the HUD (Orbita); "Pomiń przerwę muzyczną" jumps to
+  the next part and Stop ends the podcast during a break too. Shared plan: `src/radio/podcastProgramme.ts`,
+  mirrored by `PODCAST_BREAKS_MS` in `orbita/src/engine.js`.
+- **Podcast sharing**: "Udostępnij" on your own podcasts gives a link (`/?podcast=sp_...`) and can send it to an
+  AmbiRadio account by e-mail: it lands on their "Moje podcasty" as "udostępnił(a): <name>". "Udostępnij wszystkim"
+  puts it on the public "Udostępnione" list with search (title, summary, author), open to every listener; playing
+  still needs Plus. Public text goes through the word filter, sensitive topics wait for an admin, and an LLM judge
+  decides the rest (no answer = waits for an admin, never public by default). Admin can hide/show via
+  `/radio-api/admin/podcasts`. Shared and public episodes are kept on disk past the normal cap.
+  New: `server/app/podcast_sharing.py`, `server/app/podcast_sharing_api.py`.
+
 ### Changed
 - **Plus panel stays visible when Plus ends**: "Twoje źródła", the podcast generator and "Moje podcasty" no longer
   disappear for listeners without Plus. A Plus notice (`#plusLock`, "Zobacz Plus" opens the plans) shows instead,

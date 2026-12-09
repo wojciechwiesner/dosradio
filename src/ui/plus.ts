@@ -5,9 +5,10 @@
  * Plus notice (#plusLock) instead; the server gates every /radio-api/plus route anyway.
  */
 import { getSharedAudioContext } from '../audio/iosAudioUnlock';
-import { radioApi, type DigestStory, type PodcastListItem, type PodcastManifest } from '../radio/radioApi';
+import { radioApi, type DigestStory, type PodcastListItem, type PodcastManifest, type SharedPodcast } from '../radio/radioApi';
 import { initPill } from './pill';
-import { renderPodcastList } from './podcastList';
+import { renderPodcastList, renderSharedList } from './podcastList';
+import { planPodcastChapters, type ChapterPart } from '../radio/podcastProgramme';
 
 const MAX_KEYWORDS = 20;
 const MAX_RSS_FEEDS = 10;
@@ -123,7 +124,79 @@ export class SequencePlayer {
   }
 }
 
+/**
+ * A whole podcast run (chapters + music breaks). `active` stays true during the breaks, so the
+ * Stop buttons keep working while the station music plays between parts.
+ */
+class PodcastRun {
+  private generation = 0;
+  private running = false;
+  private skip: (() => void) | null = null;
+
+  get isActive(): boolean {
+    return this.running;
+  }
+
+  begin(): number {
+    this.running = true;
+    return ++this.generation;
+  }
+
+  isCurrent(generation: number): boolean {
+    return generation === this.generation && this.running;
+  }
+
+  end(generation: number): void {
+    if (generation === this.generation) {
+      this.running = false;
+      this.skip = null;
+    }
+  }
+
+  stop(): void {
+    this.generation++;
+    this.running = false;
+    this.skip?.();
+    this.skip = null;
+  }
+
+  /** Waits `ms` (station music plays); resolves early on skipBreak() or stop(). Ticks once a second. */
+  async musicBreak(ms: number, generation: number, onTick: (leftS: number) => void): Promise<void> {
+    const until = Date.now() + ms;
+    await new Promise<void>((resolve) => {
+      const timer = setInterval(() => {
+        const left = Math.max(0, Math.round((until - Date.now()) / 1000));
+        if (!this.isCurrent(generation) || left <= 0) { clearInterval(timer); this.skip = null; resolve(); return; }
+        onTick(left);
+      }, 1000);
+      this.skip = () => { clearInterval(timer); this.skip = null; resolve(); };
+      onTick(Math.round(ms / 1000));
+    });
+  }
+
+  skipBreak(): boolean {
+    if (!this.skip) return false;
+    this.skip();
+    return true;
+  }
+}
+
 const player = new SequencePlayer();
+const podcastRun = new PodcastRun();
+
+/** Skips the music break of the running podcast (button in the status line / panel). */
+export function skipPodcastBreak(): boolean {
+  return podcastRun.skipBreak();
+}
+
+function podcastBusy(): boolean {
+  return player.isPlaying || podcastRun.isActive;
+}
+
+function stopPodcast(): void {
+  podcastRun.stop();
+  player.stop();
+}
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const element = document.getElementById(id);
@@ -172,11 +245,11 @@ function isPlusRequired(error: unknown): boolean {
 }
 
 export function isPlusAudioPlaying(): boolean {
-  return player.isPlaying;
+  return podcastBusy();
 }
 
 export function stopPlusAudio(): void {
-  player.stop();
+  stopPodcast();
 }
 
 export function initPlus(events: PlusOptions): void {
@@ -187,6 +260,7 @@ export function initPlus(events: PlusOptions): void {
   $('plusDigestPlay').addEventListener('click', () => { if (requirePlus()) void playDigest(); });
   document.getElementById('plusLockBtn')?.addEventListener('click', openPlans);
   initPill({ onStatus: events.onStatus, enqueue: events.enqueuePill, requirePlus });
+  initSharing();
 }
 
 /**
@@ -282,8 +356,8 @@ function digestItem(story: DigestStory): HTMLLIElement {
 
 async function playDigest(): Promise<void> {
   if (!digestParts.length) return;
-  if (player.isPlaying) {
-    player.stop();
+  if (podcastBusy()) {
+    stopPodcast();
     options.onStatus('Zatrzymano.');
     return;
   }
@@ -299,8 +373,8 @@ async function playDigest(): Promise<void> {
 
 async function handlePodcast(): Promise<void> {
   const button = $<HTMLButtonElement>('podcastBtn');
-  if (player.isPlaying) {
-    player.stop();
+  if (podcastBusy()) {
+    stopPodcast();
     await options.setVoiceBed?.(false, false);
     options.onStatus('Zatrzymano podcast — gra Twoja stacja.');
     return;
@@ -324,14 +398,17 @@ async function handlePodcast(): Promise<void> {
 }
 
 /**
- * Plays a podcast manifest on the shared player: voice bed up, chapters with music breaks and a
- * spot between them. Used by the generator form and by the "Moje podcasty" list.
- * `onStarted` fires once the radio yielded and playback is about to begin.
+ * Plays a podcast as part of the programme: spoken chapters over the ducked station, then the
+ * station music at full volume for a real break (PODCAST_BREAK_MS, ~3 min between parts), the
+ * "Ciekawostka" spot after the first break, and so on until the outro. Stop ends it anywhere,
+ * "Pomiń przerwę" (skipPodcastBreak) jumps to the next part. Used by the generator, "Moje
+ * podcasty" and "Udostępnione". `onStarted` fires once the radio yielded and playback begins.
  */
 async function playManifest(manifest: Pick<PodcastManifest, 'title' | 'parts'>, onStarted?: () => void): Promise<void> {
+  const run = podcastRun.begin();
   let bedEngaged = false;
   try {
-    const spokenParts = manifest.parts.filter((p) => p.kind !== 'music');
+    const spokenParts = (manifest.parts as ChapterPart[]).filter((p) => p.kind !== 'music');
     if (options.setVoiceBed) {
       await options.setVoiceBed(true, true);
       bedEngaged = true;
@@ -340,59 +417,70 @@ async function playManifest(manifest: Pick<PodcastManifest, 'title' | 'parts'>, 
       options.stopRadio();
     }
     onStarted?.();
-
-    /* Split podcast into Wejście -> Część 1 -> Przerwa muzyczna + Ciekawostka/Spot -> Część 2 -> Finał/Wyjście */
-    if (spokenParts.length <= 3) {
-      await player.play(`Audycja: ${manifest.title}`, spokenParts, options.onStatus);
-    } else {
-      const intro = [spokenParts[0]];
-      const outro = [spokenParts[spokenParts.length - 1]];
-      const mid = spokenParts.slice(1, -1);
-      const half = Math.max(1, Math.ceil(mid.length / 2));
-      const chapters: Array<{ name: string; items: AudioPart[]; breakMs: number; spot?: boolean }> = [
-        { name: 'Wejście', items: intro, breakMs: 2500 },
-        { name: 'Część 1 z 2', items: mid.slice(0, half), breakMs: 7000, spot: true },
-        { name: 'Część 2 i Wyjście', items: [...mid.slice(half), ...outro], breakMs: 0 },
-      ];
-      for (const ch of chapters) {
-        await options.setVoiceBed?.(true, true);
-        await player.play(`${manifest.title} · ${ch.name}`, ch.items, options.onStatus);
-        if (ch.breakMs > 0) {
-          await options.setVoiceBed?.(false, true);
-          options.onStatus(`Przerwa muzyczna w audycji „${manifest.title}”...`);
-          await new Promise((r) => setTimeout(r, ch.breakMs));
-        }
-        if (ch.spot) {
-          try {
-            const sr = await fetch('/radio-api/social/spot', { credentials: 'include' });
-            const sd = (await sr.json()) as { skip?: boolean; spot?: { title?: string; audio_url?: string } };
-            if (!sd.skip && sd.spot?.audio_url) {
-              await options.setVoiceBed?.(true, true);
-              await player.play(sd.spot.title || 'Ciekawostka AmbiRadio', [{ kind: 'voice', url: sd.spot.audio_url }], options.onStatus);
-            }
-          } catch { /* non-fatal */ }
-        }
-      }
+    const chapters = planPodcastChapters(spokenParts);
+    for (const [index, chapter] of chapters.entries()) {
+      if (!podcastRun.isCurrent(run)) return;
+      await options.setVoiceBed?.(true, true);
+      await player.play(`${manifest.title} · ${chapter.name}`, chapter.items, options.onStatus);
+      if (!podcastRun.isCurrent(run) || chapter.breakMs <= 0) continue;
+      const next = chapters[index + 1]?.name ?? 'dalej';
+      await options.setVoiceBed?.(false, true); // music back to full volume, radio host stays quiet
+      setBreakUi(true);
+      await podcastRun.musicBreak(chapter.breakMs, run, (left) =>
+        options.onStatus(`Przerwa muzyczna w audycji „${manifest.title}”. ${next} za ${formatLeft(left)}.`));
+      setBreakUi(false);
+      if (!podcastRun.isCurrent(run)) return;
+      if (chapter.spot) await playSpot();
     }
   } finally {
+    setBreakUi(false);
+    podcastRun.end(run);
     if (bedEngaged) await options.setVoiceBed?.(false, false);
   }
 }
 
+async function playSpot(): Promise<void> {
+  try {
+    const sr = await fetch('/radio-api/social/spot', { credentials: 'include' });
+    const sd = (await sr.json()) as { skip?: boolean; spot?: { title?: string; audio_url?: string } };
+    if (!sd.skip && sd.spot?.audio_url) {
+      await options.setVoiceBed?.(true, true);
+      await player.play(sd.spot.title || 'Ciekawostka AmbiRadio', [{ kind: 'voice', url: sd.spot.audio_url }], options.onStatus);
+    }
+  } catch { /* non-fatal */ }
+}
+
+/** 185 -> "3:05". */
+export function formatLeft(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function setBreakUi(onBreak: boolean): void {
+  const skip = document.getElementById('podcastSkipBreak');
+  if (skip) skip.hidden = !onBreak;
+}
+
 // --- "Moje podcasty" ---------------------------------------------------------------
+
+const listActions = {
+  share: (item: PodcastListItem) => void openShare(item),
+  togglePublic: (item: PodcastListItem) => void togglePublic(item),
+  remove: (item: PodcastListItem) => void removeShared(item),
+};
 
 async function refreshPodcastList(): Promise<void> {
   try {
-    renderPodcastList($('myPodcasts'), await radioApi.myPodcasts(), (item) => void playListed(item));
+    renderPodcastList($('myPodcasts'), await radioApi.myPodcasts(), (item) => void playListed(item), listActions);
   } catch (error) {
     if (isPlusRequired(error)) return; // anonymous without Plus: the empty list stays as is
     options.onStatus((error as Error).message, true);
   }
 }
 
-async function playListed(item: PodcastListItem): Promise<void> {
-  if (player.isPlaying) {
-    player.stop();
+async function playListed(item: Pick<PodcastListItem, 'title' | 'parts'>): Promise<void> {
+  if (podcastBusy()) {
+    stopPodcast();
     await options.setVoiceBed?.(false, false);
     options.onStatus('Zatrzymano podcast — gra Twoja stacja.');
     return;
@@ -403,4 +491,156 @@ async function playListed(item: PodcastListItem): Promise<void> {
   } catch (error) {
     options.onStatus((error as Error).message, true);
   }
+}
+
+// --- Sharing -------------------------------------------------------------------------
+
+let shareItem: PodcastListItem | null = null;
+
+function shareUrl(path: string): string {
+  return new URL(path, window.location.origin).toString();
+}
+
+function loginNeeded(error: unknown): boolean {
+  return error instanceof Error && error.message.includes('Zaloguj');
+}
+
+async function openShare(item: PodcastListItem): Promise<void> {
+  shareItem = item;
+  const form = $<HTMLFormElement>('podcastShareForm');
+  $('podcastShareTitle').textContent = item.title || 'Podcast';
+  $<HTMLInputElement>('podcastShareEmail').value = '';
+  $('podcastShareInfo').textContent = '';
+  form.hidden = false;
+  try {
+    const res = await radioApi.sharePodcast(item.id);
+    $<HTMLInputElement>('podcastShareLink').value = shareUrl(res.share_path);
+  } catch (error) {
+    $('podcastShareInfo').textContent = (error as Error).message;
+  }
+  form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function sendShare(): Promise<void> {
+  if (!shareItem) return;
+  const email = $<HTMLInputElement>('podcastShareEmail').value.trim();
+  const info = $('podcastShareInfo');
+  try {
+    const res = await radioApi.sharePodcast(shareItem.id, email);
+    $<HTMLInputElement>('podcastShareLink').value = shareUrl(res.share_path);
+    info.textContent = !email
+      ? 'Link gotowy. Wyślij go komuś, a podcast zapisze się na jego liście po otwarciu.'
+      : res.delivered
+        ? `Gotowe: podcast jest już na liście ${email}.`
+        : 'Nie ma konta z tym adresem. Wyślij tej osobie link, podcast zapisze się po zalogowaniu.';
+  } catch (error) {
+    info.textContent = (error as Error).message;
+  }
+}
+
+async function copyShare(): Promise<void> {
+  const link = $<HTMLInputElement>('podcastShareLink').value;
+  if (!link) return;
+  try {
+    await navigator.clipboard.writeText(link);
+    $('podcastShareInfo').textContent = 'Skopiowano link.';
+  } catch {
+    $<HTMLInputElement>('podcastShareLink').select();
+  }
+}
+
+async function togglePublic(item: PodcastListItem): Promise<void> {
+  const isPublic = item.share_status === 'public' || item.share_status === 'review';
+  try {
+    if (isPublic) {
+      await radioApi.unpublishPodcast(item.id);
+      options.onStatus('Podcast wycofany z udostępnionych dla wszystkich.');
+    } else {
+      const res = await radioApi.publishPodcast(item.id);
+      options.onStatus(res.message || 'Wysłano do udostępnionych.', res.status === 'rejected' || res.status === 'hidden');
+    }
+  } catch (error) {
+    options.onStatus((error as Error).message, true);
+  }
+  await refreshPodcastList();
+  await refreshShared();
+}
+
+async function removeShared(item: PodcastListItem): Promise<void> {
+  try {
+    await radioApi.removeSharedPodcast(item.id);
+  } catch (error) {
+    options.onStatus((error as Error).message, true);
+  }
+  await refreshPodcastList();
+}
+
+let sharedQuery = '';
+
+async function refreshShared(): Promise<void> {
+  const list = document.getElementById('sharedPodcasts');
+  if (!list) return;
+  try {
+    renderSharedList(list, await radioApi.sharedPodcasts(sharedQuery),
+      (item) => void playShared(item), (item) => void saveShared(item.token));
+  } catch (error) {
+    list.replaceChildren();
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.textContent = (error as Error).message;
+    list.append(li);
+  }
+}
+
+async function playShared(item: SharedPodcast): Promise<void> {
+  if (podcastBusy() || !requirePlus()) { await playListed({ title: item.title, parts: [] }); return; }
+  try {
+    await playListed(await radioApi.podcastManifest(item.id));
+  } catch (error) {
+    options.onStatus((error as Error).message, true);
+  }
+}
+
+async function saveShared(token: string, quiet = false): Promise<boolean> {
+  try {
+    const res = await radioApi.claimSharedPodcast(token);
+    if (!quiet || !res.own) options.onStatus(res.own ? 'To Twój podcast, jest już na Twojej liście.' : `Zapisano „${res.podcast.title}” na Twojej liście.`);
+    await refreshPodcastList();
+    return true;
+  } catch (error) {
+    options.onStatus(loginNeeded(error) ? 'Zaloguj się, żeby zapisać ten podcast na swojej liście.' : (error as Error).message, true);
+    return false;
+  }
+}
+
+/** ?podcast=sp_... link: shows what was shared and saves it on the list after login. */
+async function openSharedLink(): Promise<void> {
+  const token = new URLSearchParams(window.location.search).get('podcast');
+  if (!token) return;
+  try {
+    const podcast = await radioApi.sharedPodcast(token);
+    options.onStatus(`${podcast.owner_name || 'Ktoś'} udostępnił(a) Ci podcast „${podcast.title}”.`);
+    if (await saveShared(token, true)) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('podcast');
+      window.history.replaceState(null, '', url.toString());
+    }
+  } catch (error) {
+    options.onStatus((error as Error).message, true);
+  }
+}
+
+function initSharing(): void {
+  if (!document.getElementById('podcastShareForm') || !document.getElementById('sharedSearchForm')) return; // older pages / tests
+  $('podcastShareForm').addEventListener('submit', (event) => { event.preventDefault(); void sendShare(); });
+  $('podcastShareCopy').addEventListener('click', () => void copyShare());
+  $('podcastShareClose').addEventListener('click', () => { $('podcastShareForm').hidden = true; shareItem = null; });
+  $('podcastSkipBreak').addEventListener('click', () => { if (skipPodcastBreak()) options.onStatus('Pomijam przerwę, wracamy do audycji.'); });
+  $('sharedSearchForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    sharedQuery = $<HTMLInputElement>('sharedSearch').value.trim();
+    void refreshShared();
+  });
+  void refreshShared();
+  void openSharedLink();
 }
