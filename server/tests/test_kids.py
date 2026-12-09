@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from app.hosts import HOSTS as _ALL_HOSTS  # noqa: F401  (loads hosts before kids_hosts)
+from app.kids_hosts import KIDS_VOICE
 from test_plus import client  # noqa: F401  (fixture: fresh app on a scratch data dir)
 
 STORY_URL = "/radio-api/kids/story"
@@ -146,7 +148,7 @@ def test_kids_host_is_warm_calm_and_kid_safe():
     for sid in KIDS_IDS:
         host = host_for(sid)
         assert sid in HOSTS
-        assert host.name == "Zosia" and host.voice == "Achernar"
+        assert host.name == "Zosia" and host.voice == KIDS_VOICE
         lines = (host.greeting, host.jingle, *host.jingles, *host.chatter)
         assert all(len(line.split()) <= 30 for line in lines)
         joined = " ".join(lines).lower()
@@ -260,7 +262,7 @@ def test_story_manifest_parts_play_like_a_podcast(client, fake_story):  # noqa: 
     assert manifest["title"] == "Smok, który szukał snu"
     assert len(manifest["parts"]) == 5  # title + 4 paragraphs
     assert all(p["kind"] == "voice" and p["url"].startswith(f"/radio-api/kids/story/{manifest['id']}/") for p in manifest["parts"])
-    assert {voice for _, voice in fake_story["speak"]} == {"Achernar"}
+    assert {voice for _, voice in fake_story["speak"]} == {KIDS_VOICE}
     audio = client.get(manifest["parts"][1]["url"])
     assert audio.status_code == 200 and audio.content == TINY_WAV
     assert client.get(f"/radio-api/kids/story/{manifest['id']}").json()["id"] == manifest["id"]

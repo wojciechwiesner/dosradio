@@ -26,6 +26,7 @@ from .news_fallback import SourcedNews
 from .tts_fallback import grok_voice_for, mp3_to_wav, wav_seconds
 from .tts_openrouter import OpenRouterTts, heygen_voice_for, load_openrouter_tts_config
 from .tts_openrouter import PROVIDER as OPENROUTER_PROVIDER
+from .voice_pacing import apply_voice_effects
 
 log = logging.getLogger("dosradio.gemini")
 
@@ -209,7 +210,8 @@ class GeminiClient:
                 raise
             log.warning("tts: gemini failed (%s), trying fallback", error)
             audio = await self._speak_after_gemini(text, voice)
-        return await asyncio.to_thread(normalize_loudness, audio)
+        audio = await asyncio.to_thread(normalize_loudness, audio)
+        return await asyncio.to_thread(apply_voice_effects, audio, voice, style)  # kids narrator, ASMR whisper
 
 
 def build_gemini_client(api_key: str, news_model: str, tts_model: str,

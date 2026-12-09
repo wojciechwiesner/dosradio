@@ -43,6 +43,9 @@ export const GROUP_SCENE: Record<MusicGroupId, SceneId> = {
   'przestrzenie-b2b': 'focus',
   'dzieci': 'aurora',
   'popularne': 'liquid',
+  'vocal-moods': 'aurora',
+  'sen': 'night',
+  'spa': 'candle',
 };
 
 /** One mood per preset station, so moving between stations actually changes the picture. */
@@ -73,6 +76,12 @@ export const STATION_SCENE: Record<string, SceneId> = {
   'dance-pop-hity': 'laser', 'boom-bap-bity': 'smoke', 'trap-rnb-noc': 'neon', 'nu-disco-parkiet': 'synthwave',
   'reggaeton-calor': 'dunes', 'afrobeats-slonce': 'dunes', 'soul-motown': 'smoke', 'bossa-nova-kawiarnia': 'ocean',
   'reggae-plaza': 'ocean', 'indie-gitarowo': 'nature', 'rock-klasyka': 'laser',
+  // Wokale i Klimaty
+  'dreamy-chmury': 'aurora', 'rap-flow': 'smoke', 'eurodance-90s': 'synthwave', 'vocal-house-diva': 'liquid',
+  'vocal-trance-euforia': 'warp', 'soulful-deep-house': 'candle', 'hard-dance-vocal': 'laser',
+  // Sen oraz Masaż i Spa
+  'sen-delta': 'night', 'sen-theta': 'aurora', 'asmr-sen': 'candle',
+  'spa-kobido': 'nature', 'spa-gorace-kamienie': 'candle', 'spa-relaks': 'ocean', 'asmr-szept': 'dunes',
 };
 
 const NAME_HINTS: Array<[RegExp, SceneId]> = [

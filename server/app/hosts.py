@@ -396,9 +396,17 @@ from .popular_genres import POPULAR_BORROWED_HOSTS  # noqa: E402
 
 BORROWED_HOSTS.update(POPULAR_BORROWED_HOSTS)
 
+from .vocal_stations import VOCAL_BORROWED_HOSTS  # noqa: E402
+
+BORROWED_HOSTS.update(VOCAL_BORROWED_HOSTS)
+
 from .kids_hosts import KIDS_HOSTS  # noqa: E402  (needs Host defined above)
 
 HOSTS.update(KIDS_HOSTS)
+
+from .calm_hosts import CALM_HOSTS  # noqa: E402  (whispering ASMR hosts, own lines per station)
+
+HOSTS.update(CALM_HOSTS)
 
 
 def intro_line(station_id: str) -> str:

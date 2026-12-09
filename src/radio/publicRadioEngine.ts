@@ -24,11 +24,12 @@ import {
 } from './stations';
 import { DEFAULT_BREAK_INTERVAL, FIRST_BREAK_DELAY_MS, canSpeakNow, nextScheduledBreak, type BreakInterval } from './radioClock';
 import { HostClipPlayer } from './hostClipPlayer';
-import { ChunkStreamer } from './chunkStreamer';
+import { CALM_CROSSFADE_S, ChunkStreamer } from './chunkStreamer';
 import { AiredStore } from './airedStore';
 import { ProgrammeState } from './programmeState';
 import { breakClips, planBreak, upcomingStory, HOURLY_MAX_MS, type WeatherPlace } from './programme';
 import { runClips } from './breakRunner';
+import { effectiveBreakInterval, effectiveDuckLevel, effectiveFirstBreakDelayMs, isCalmStation } from './calmStations';
 import { isKidsStation } from './kidsStations';
 import { createStreamElement, isIOS, type StreamHandle } from '../audio/streamElement';
 import { ToneKiller } from '../dsp/toneKiller';
@@ -421,7 +422,7 @@ export class PublicRadioEngine {
         if (reason === 'trial-ended') { this.endTrial(); return; }
         this.triggerDeadAirRecovery();
       },
-    });
+    }, this.chunkCrossfadeS);
     return this.chunkStreamer.start();
   }
 
@@ -442,7 +443,7 @@ export class PublicRadioEngine {
           if (err === 'trial-ended') this.endTrial();
           else void this.triggerDeadAirRecovery();
         },
-      });
+      }, this.chunkCrossfadeS);
     }
     if (isPresetStation(this.station) && (await this.chunkStreamer.start())) return true;
     this.chunkStreamer = null;
@@ -530,12 +531,9 @@ export class PublicRadioEngine {
       preferredStation && groupStations.some((s) => s.id === preferredStation.id)
         ? preferredStation
         : groupStations.find((s) => s.id === this.station.id) ?? groupStations[0] ?? this.station;
-    const wasKids = this.onKidsStation;
+    const wasQuiet = this.quietMode;
     this.station = chosen;
-    if (wasKids !== this.onKidsStation && this.playing && this.hostMode === 'with-host') {
-      this.clearSchedule();
-      this.scheduleNextBreak();
-    }
+    this.rescheduleIfQuietChanged(wasQuiet);
     this.events.onStationChange?.(chosen, groupId);
     this.syncGroupRotationTimer();
     if (!this.playing) return;
@@ -579,7 +577,7 @@ export class PublicRadioEngine {
       clearTimeout(this.ramowkaSpotTimer);
       this.ramowkaSpotTimer = null;
     }
-    if (!this.playing || !this.autoRamowka || this.hostMode === 'music-only' || this.onKidsStation) return;
+    if (!this.playing || !this.autoRamowka || this.hostMode === 'music-only' || this.onKidsStation || this.onCalmStation) return;
     const now = new Date();
     const min = now.getMinutes();
     const targetMins = [10, 30, 50];
@@ -598,7 +596,7 @@ export class PublicRadioEngine {
   }
 
   async playRamowkaSpot(spotId: string = this.activeSpotId): Promise<void> {
-    if (!this.playing || this.speaking || this.hostMode === 'music-only' || this.onKidsStation) return; // no ads for kids
+    if (!this.playing || this.speaking || this.hostMode === 'music-only' || this.onKidsStation || this.onCalmStation) return; // no ads for kids or calm
     const raw = await radioApi.ramowkaSpotAudio(spotId);
     if (!raw || !this.playing || this.speaking) return;
     let buffer: AudioBuffer;
@@ -628,12 +626,9 @@ export class PublicRadioEngine {
       this.usingGroupStream = false;
       this.syncGroupRotationTimer();
     }
-    const wasKids = this.onKidsStation;
+    const wasQuiet = this.quietMode;
     this.station = station;
-    if (wasKids !== this.onKidsStation && this.playing && this.hostMode === 'with-host') {
-      this.clearSchedule(); // entering the kids stations drops the pending news break; leaving brings it back
-      this.scheduleNextBreak();
-    }
+    this.rescheduleIfQuietChanged(wasQuiet); // entering kids/calm drops the pending news break; leaving brings it back
     this.events.onStationChange?.(station, this.playGroupId);
     if (!this.playing) return;
 
@@ -865,6 +860,27 @@ export class PublicRadioEngine {
     return isKidsStation(this.station);
   }
 
+  /** Calm stations ("Sen", "Masaż i Spa"): no ad spots or news plan; only a rare, calm host filler. */
+  get onCalmStation(): boolean {
+    return isCalmStation(this.station);
+  }
+
+  /** Kids and calm stations each use their own break schedule. */
+  private get quietMode(): 'kids' | 'calm' | null {
+    return this.onKidsStation ? 'kids' : this.onCalmStation ? 'calm' : null;
+  }
+
+  private get chunkCrossfadeS(): number | undefined {
+    return this.onCalmStation ? CALM_CROSSFADE_S : undefined;
+  }
+
+  private rescheduleIfQuietChanged(wasQuiet: 'kids' | 'calm' | null): void {
+    if (wasQuiet !== this.quietMode && this.playing && this.hostMode === 'with-host') {
+      this.clearSchedule();
+      this.scheduleNextBreak();
+    }
+  }
+
   private clearSchedule(): void {
     this.timers.forEach(clearTimeout);
     this.timers = [];
@@ -881,8 +897,8 @@ export class PublicRadioEngine {
       startedAt: this.startedAt,
       lastBreakAt: this.lastBreakAt,
       lastBreakEndedAt: this.lastBreakEndedAt,
-      interval: this.interval,
-      firstBreakDelayMs: this.firstBreakDelayMs,
+      interval: effectiveBreakInterval(this.interval, this.onCalmStation),
+      firstBreakDelayMs: effectiveFirstBreakDelayMs(this.firstBreakDelayMs, this.onCalmStation),
     });
     this.events.onNextBreak(slot);
     this.nextSlot = slot;
@@ -926,7 +942,8 @@ export class PublicRadioEngine {
     }
   }
 
-  private duck(level: number, seconds: number): void {
+  private duck(requested: number, seconds: number): void {
+    const level = effectiveDuckLevel(requested, this.onCalmStation); // the whisper must not drown
     this.ducked = level < 1;
     const gain = this.musicBus.gain;
     const now = this.ctx.currentTime;
@@ -946,7 +963,7 @@ export class PublicRadioEngine {
 
   /** Nothing new to report today: say so briefly and let the host chat instead of repeating a story. */
   private async airFiller(): Promise<void> {
-    this.events.onStatus('To już wszystkie nowe wiadomości na dziś. Zaraz coś od prowadzącego.');
+    if (!this.onCalmStation) this.events.onStatus('To już wszystkie nowe wiadomości na dziś. Zaraz coś od prowadzącego.');
     const live = await this.clipPlayer.freshLiveUrl(hostStationId(this.station));
     const clips = live ? null : await radioApi.hostClips(hostStationId(this.station));
     const url = live ?? clips?.chatter[Math.floor(Math.random() * (clips?.chatter.length ?? 0))];
@@ -960,7 +977,8 @@ export class PublicRadioEngine {
       this.stopVoiceSource();
     }
     this.lastBreakAt = new Date();
-    const newsAllowed = this.newsEnabled || standalone; // "Bez wiadomości" still airs queued pills
+    const calmFillerOnly = this.onCalmStation && !standalone; // calm stations: no news, weather or pills
+    const newsAllowed = (this.newsEnabled || standalone) && !calmFillerOnly; // "Bez wiadomości" still airs queued pills
     let plan = newsAllowed ? planBreak(this.programme.context(this.queue, this.lastBreakAt)) : NO_NEWS_PLAN;
     if (standalone && plan.empty && this.queue.length > 0) {
       // Listener explicitly asked for news now: air top stories even if already heard earlier today
@@ -975,7 +993,7 @@ export class PublicRadioEngine {
         empty: false,
       };
     }
-    const pillUnit = this.pillQueue.peekUnit();
+    const pillUnit = calmFillerOnly ? null : this.pillQueue.peekUnit();
     if (plan.empty && !pillUnit) return this.airFiller();
 
     this.welcomeGeneration++;
