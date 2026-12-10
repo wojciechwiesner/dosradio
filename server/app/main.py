@@ -302,6 +302,8 @@ def health() -> dict:
         "users": db.count_users(),
         "recorder": {
             "current_station": recorder.current_station,
+            "concurrency": recorder.concurrency,
+            "active_stations": sorted(recorder.active_stations),
             "total_recorded_segments": recorder.total_recorded_segments,
         },
         "archive": archives.stats(),
