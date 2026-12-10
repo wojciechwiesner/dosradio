@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- **Parallel Lyria recorder**: `DOSRADIO_RECORDER_SESSIONS` (1..11, default 1) starts that many recorder workers,
+  each holding its own Lyria session on a different station (always the emptiest one). `/radio-api/health` now
+  reports `recorder.concurrency` and `recorder.active_stations`. Google allows about 9-11 parallel sessions per key
+  and the key is shared with Synthapse. Tests: `server/tests/test_recorder_concurrency.py`.
 - **Podcasts inside the programme**: a podcast now plays in chapters (opening, three parts, outro) with real
   station-music breaks between them: 45 s after the opening, 3 min between parts, "Ciekawostka" after the first
   break. A countdown shows in the status line (Classic) and the HUD (Orbita); "Pomiń przerwę muzyczną" jumps to

@@ -1,7 +1,7 @@
 """Background worker that records Lyria RealTime into 30-second Opus segments.
 
-Maintains 1 session at a time (stays safely within Google's 8-10 session quota).
-Rotates between configured stations to fill each up to 100 hours.
+Runs DOSRADIO_RECORDER_SESSIONS parallel sessions (default 1; Google allows ~9-11 per key),
+each worker on a different station, always picking the emptiest one, to fill each up to 100 hours.
 Encodes raw PCM (48kHz, 16-bit stereo) on the fly via ffmpeg to libopus 96kbps.
 """
 from __future__ import annotations
@@ -10,6 +10,7 @@ import asyncio
 import base64
 import json
 import logging
+import os
 import random
 import subprocess
 from pathlib import Path
@@ -25,6 +26,12 @@ LYRIA_URL = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelang
 BYTES_PER_SECOND = 48000 * 2 * 2  # 48kHz, 16-bit, stereo = 192,000 bytes/sec
 TARGET_CHUNK_BYTES = int(TARGET_SEGMENT_SECONDS * BYTES_PER_SECOND)
 SEGMENTS_PER_SESSION = 6  # three minutes; a measured 3-minute session held its tone
+DEFAULT_RECORDER_CONCURRENCY = 1
+# Google allows ~9-11 parallel Lyria sessions per API key (measured 2026-11-05); the key is shared with Synthapse.
+MAX_RECORDER_CONCURRENCY = 11
+WORKER_START_STAGGER_SECONDS = 3
+IDLE_RETRY_SECONDS = 30
+ERROR_BACKOFF_SECONDS = 10
 BASE_TEMPERATURE = 1.0
 TEMPERATURE_JITTER = 0.05
 
@@ -179,6 +186,17 @@ from .calm_stations import CALM_RECORDER_SPECS  # noqa: E402
 STATION_SPECS.update(CALM_RECORDER_SPECS)  # "Sen" and "Masaż i Spa": one key, muted drums, optional pulse layer
 
 
+def recorder_concurrency_from_env() -> int:
+    """Parallel Lyria sessions from DOSRADIO_RECORDER_SESSIONS, clamped to 1..MAX_RECORDER_CONCURRENCY."""
+    raw = os.environ.get("DOSRADIO_RECORDER_SESSIONS", "").strip()
+    try:
+        value = int(raw) if raw else DEFAULT_RECORDER_CONCURRENCY
+    except ValueError:
+        log.warning("Invalid DOSRADIO_RECORDER_SESSIONS=%r, using %d", raw, DEFAULT_RECORDER_CONCURRENCY)
+        value = DEFAULT_RECORDER_CONCURRENCY
+    return min(max(value, 1), MAX_RECORDER_CONCURRENCY)
+
+
 def music_generation_config(spec: dict) -> dict:
     """Lyria config for one recording session; vocal stations add wordless vocals (VOCALIZATION mode)."""
     config = {
@@ -252,7 +270,10 @@ class StationRecorder:
         archives: ArchiveRegistry,
         specs_provider=None,
         on_segment_recorded=None,
+        concurrency: int | None = None,
     ) -> None:
+        self.concurrency = max(1, concurrency if concurrency is not None else recorder_concurrency_from_env())
+        self.active_stations: set[str] = set()
         self.api_key = api_key
         self.archives = archives
         self.specs_provider = specs_provider
@@ -271,30 +292,53 @@ class StationRecorder:
                 log.warning("Catalog specs_provider failed, falling back to static specs: %s", err)
         return STATION_SPECS
 
-    def pick_station_to_record(self) -> str:
-        """Prioritise stations with the fewest recorded segments."""
+    def pick_station_to_record(self, exclude: set[str] | None = None) -> str | None:
+        """Prioritise stations with the fewest recorded segments, skipping `exclude`.
+
+        Returns None when every station is already being recorded by another worker.
+        """
         specs = self._active_specs()
         stats = []
         for sid in specs:
+            if exclude and sid in exclude:
+                continue
             arch = self.archives.get(sid)
             stats.append((len(arch.list_segments()), sid))
+        if not stats:
+            return None
         stats.sort()
         return stats[0][1]
 
     async def record_loop(self) -> None:
+        """Run `self.concurrency` recorder workers, each holding one Lyria session on its own station."""
         self.running = True
-        log.info("Starting AmbiRadio recorder loop with %d stations", len(self._active_specs()))
+        log.info("Starting AmbiRadio recorder: %d parallel session(s), %d stations",
+                 self.concurrency, len(self._active_specs()))
+        workers = []
+        for index in range(self.concurrency):
+            workers.append(asyncio.create_task(self._worker_loop(index)))
+            await asyncio.sleep(WORKER_START_STAGGER_SECONDS)  # do not open all sockets in the same instant
+        await asyncio.gather(*workers)
+
+    async def _worker_loop(self, index: int) -> None:
         while self.running:
             specs = self._active_specs()
-            station_id = self.pick_station_to_record()
+            station_id = self.pick_station_to_record(exclude=self.active_stations)
+            if station_id is None:
+                await asyncio.sleep(IDLE_RETRY_SECONDS)
+                continue
+            self.active_stations.add(station_id)  # claimed synchronously: no await between pick and add
             self.current_station = station_id
             spec = specs.get(station_id) or STATION_SPECS[station_id]
-            log.info("Recording station %s (prompt: %s...)", station_id, spec["prompt"][:40])
+            log.info("[worker %d] Recording station %s (prompt: %s...)", index, station_id, spec["prompt"][:40])
             try:
                 await self.record_session(station_id, spec)
             except Exception as error:
-                log.warning("Recorder session for %s failed: %s; backing off 10s", station_id, error)
-                await asyncio.sleep(10)
+                log.warning("[worker %d] Recorder session for %s failed: %s; backing off %ds",
+                            index, station_id, error, ERROR_BACKOFF_SECONDS)
+                await asyncio.sleep(ERROR_BACKOFF_SECONDS)
+            finally:
+                self.active_stations.discard(station_id)
             await asyncio.sleep(2)
 
     async def record_session(self, station_id: str, spec: dict, num_segments: int = SEGMENTS_PER_SESSION) -> None:
