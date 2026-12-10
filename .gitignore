@@ -11,3 +11,7 @@ __pycache__/
 .planning/orchestration/waves/
 .venv-t/
 .venv*/
+# Local tooling, not part of the npm-based build (repo tracks package-lock.json)
+.gsd-config.yml
+pnpm-lock.yaml
+pnpm-workspace.yaml
