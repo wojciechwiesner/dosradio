@@ -35,6 +35,7 @@ from .news import CATEGORIES, NewsService
 from .archive import ArchiveRegistry
 from .stream import build_stream_router
 from .recorder import StationRecorder, STATION_SPECS
+from .recorder_status import external_recorder_enabled, read_status
 from .retention import retention_loop
 from .mood import MoodRecorder
 from .notifier import trigger_telegram_alert
@@ -147,7 +148,9 @@ async def prewarm_hosts() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    tasks = [asyncio.create_task(recorder.record_loop())]  # 100h archive per station
+    tasks = []
+    if not external_recorder_enabled():  # otherwise app.recorder_main runs as its own PM2 process
+        tasks.append(asyncio.create_task(recorder.record_loop()))  # 100h archive per station
     tasks.append(asyncio.create_task(retention_loop(db)))  # 12-month purge promised in prywatnosc.html
     if settings.prewarm:
         tasks.append(asyncio.create_task(news.hourly_loop()))  # one edition per topic per hour
@@ -300,7 +303,7 @@ def health() -> dict:
         "ok": True,
         "uptime_s": int(time.time() - started_at),
         "users": db.count_users(),
-        "recorder": {
+        "recorder": read_status(settings.data_dir) | {"mode": "external"} if external_recorder_enabled() else {
             "current_station": recorder.current_station,
             "concurrency": recorder.concurrency,
             "active_stations": sorted(recorder.active_stations),

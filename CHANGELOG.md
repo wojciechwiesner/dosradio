@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- **Standalone recorder process**: `python -m app.recorder_main` (PM2 `dosradio-recorder`) runs the parallel Lyria
+  sessions outside the API, so recording load cannot stall listener requests. Enabled by `DOSRADIO_RECORDER_MODE=external`;
+  the API then skips its in-process loop and `/radio-api/health` reads recorder state from `data/recorder_status.json`
+  (`alive`, `age_s`, `session_failures`). `deploy.sh` starts or removes the process to match the mode.
 - **Parallel Lyria recorder**: `DOSRADIO_RECORDER_SESSIONS` (1..11, default 1) starts that many recorder workers,
   each holding its own Lyria session on a different station (always the emptiest one). `/radio-api/health` now
   reports `recorder.concurrency` and `recorder.active_stations`. Google allows about 9-11 parallel sessions per key

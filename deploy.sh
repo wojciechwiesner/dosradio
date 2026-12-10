@@ -18,7 +18,7 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 SHA="$(git rev-parse --short HEAD)"
 # Everything that ends up in dist/ or on the API host. Tooling state (.planning, .hermes) is not deployed.
 DEPLOY_INPUTS=(index.html package.json package-lock.json vite.config.ts tsconfig.json src public orbita
-  server/app server/scripts server/requirements.txt server/start.sh server/ecosystem.config.cjs)
+  server/app server/scripts server/requirements.txt server/start.sh server/start-recorder.sh server/ecosystem.config.cjs)
 
 echo "=== 0. Checking deploy inputs are committed ($SHA) ==="
 if [ -n "$(git status --porcelain -- "${DEPLOY_INPUTS[@]}")" ] && [ "${ALLOW_DIRTY:-0}" != "1" ]; then
@@ -96,6 +96,15 @@ if pm2 describe dosradio-api >/dev/null 2>&1 </dev/null; then
   pm2 restart dosradio-api --update-env </dev/null
 else
   pm2 start ecosystem.config.cjs </dev/null
+fi
+if grep -q '^DOSRADIO_RECORDER_MODE=external' .env; then
+  if pm2 describe dosradio-recorder >/dev/null 2>&1 </dev/null; then
+    pm2 restart dosradio-recorder --update-env </dev/null
+  else
+    pm2 start ecosystem.config.cjs --only dosradio-recorder </dev/null
+  fi
+else
+  pm2 delete dosradio-recorder </dev/null >/dev/null 2>&1 || true  # API records in-process, avoid double recording
 fi
 pm2 save >/dev/null </dev/null
 REMOTE

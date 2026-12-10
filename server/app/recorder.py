@@ -274,6 +274,7 @@ class StationRecorder:
     ) -> None:
         self.concurrency = max(1, concurrency if concurrency is not None else recorder_concurrency_from_env())
         self.active_stations: set[str] = set()
+        self.session_failures = 0
         self.api_key = api_key
         self.archives = archives
         self.specs_provider = specs_provider
@@ -334,6 +335,7 @@ class StationRecorder:
             try:
                 await self.record_session(station_id, spec)
             except Exception as error:
+                self.session_failures += 1
                 log.warning("[worker %d] Recorder session for %s failed: %s; backing off %ds",
                             index, station_id, error, ERROR_BACKOFF_SECONDS)
                 await asyncio.sleep(ERROR_BACKOFF_SECONDS)
