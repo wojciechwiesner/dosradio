@@ -3,6 +3,19 @@
 ## Active Goal
 DOS Radio v1.0.0 — publiczne radio AI (Lyria RealTime, 14 stacji z prowadzącymi, wiadomości co godzinę, PWA) na `https://dosradio.theones.io`
 
+## AmbiRadio Release — 2026-11-25
+- [x] Merge bazowej gałęzi do `main` (`a4886ae`); rebranding i funkcje pozostają na osobnych gałęziach do odbioru.
+- [x] Integracja wydania i wyłączenie wycinania audio z YouTube — na main (PR #4, #5, `e1175eb`), wdrożone na borg 26.11 14:03.
+- [x] Prod smoke 26.11: tytuł AmbiRadio, pozdrowienie generuje WAV 16 s (prod), YouTube pill zablokowany, ceny USD widoczne, checkout wyłączony (brak cen Stripe).
+- [ ] Publiczna domena `ambiradio.com`: zarejestrowana w Hostingerze (NS dns-parking), brak strefy w Cloudflare — potrzebne logowanie CF albo token API.
+- [ ] Ceny Stripe USD 2.99/6.99 + `DOSRADIO_PLUS_PRICE_USD`/`DOSRADIO_PLUS_AI_PRICE_USD` na prod.
+- [ ] Karta OG nadal pokazuje „DOSRADIO.THEONES.IO” i stację „DOS Groove”; Orbita do dopracowania (ucięty panel).
+- [ ] **Diagnoza 07.12 „piosenki się nakładają”** (`~/Desktop/projects/files/ambiradio-nakladanie-20261207/DIAGNOZA.md`, WAV przed/po obok): (A) ścieżka chunk — `isConsecutiveSegment` w `src/radio/chunkStreamer.ts` i `orbita/src/audio.js` nie matchuje `seg-<ns>.opus`, a `outFade` to zawsze 2,4 s, więc co 30 s ten sam utwór gra podwójnie 2,4 s (7,2 s na 2 min); (B) strumień — `mix_with_report` na granicy sesji nakłada dwa utwory na 15–18 s (klubowe) / 10,4 s (ambient, cos chroma do 0,41) co ~3 min. Bez zmian w kodzie.
+- [ ] Naprawa A: nagłówek `x-dosradio-consecutive` z serwera, 40 ms w obie strony na styku, test na realnej nazwie segmentu — czeka na decyzję Wojciecha.
+- [ ] Decyzja B: długość przejść DJ na strumieniu radiowym (krótkie echo-out / cięcie na downbeat, ambient do 2 s).
+- [x] Dostęp admina 07.12: token w `.planning/credentials.local.json` (chmod 600, wpis w `.planning/.gitignore`); weryfikacja `GET /radio-api/admin/mixer/config` z `X-Admin-Token` -> 200, bez tokenu 401, `POST /radio-api/admin/login` -> 200.
+- [ ] Wdrożenie po odbiorze, zatwierdzone przez Wojciecha: backup, `deploy.sh` z dokładnego SHA, publiczny smoke, aktualizacja rejestru. Kontrola gotowości: `7fd048a96c3e`.
+
 ## Tech Stack
 - **Languages:** Python 3.12, TypeScript 5.5
 - **Frameworks:** FastAPI (uvicorn :3015), Vite 5, Web Audio API, MediaSession API
