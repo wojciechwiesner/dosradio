@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- `server/scripts/ramp-recorder.sh`: raises recorder sessions step by step on borg, measuring API latency and failures,
+  and reverts to the last good level. Measured 2026-12-10: 3, 5, 8 sessions clean; 11 hit Google quota (`1011 exceeded
+  your current quota`), so production runs 10.
 - **Standalone recorder process**: `python -m app.recorder_main` (PM2 `dosradio-recorder`) runs the parallel Lyria
   sessions outside the API, so recording load cannot stall listener requests. Enabled by `DOSRADIO_RECORDER_MODE=external`;
   the API then skips its in-process loop and `/radio-api/health` reads recorder state from `data/recorder_status.json`
