@@ -38,7 +38,7 @@ def test_both_groups_and_all_stations_are_public(tmp_path: Path) -> None:
     assert {SLEEP_GROUP_ID, SPA_GROUP_ID} <= groups
     by_group = {gid: {s["id"] for s in pub["stations"] if s["group_id"] == gid} for gid in (SLEEP_GROUP_ID, SPA_GROUP_ID)}
     assert by_group[SLEEP_GROUP_ID] == {"sen-delta", "sen-theta", "asmr-sen"}
-    assert by_group[SPA_GROUP_ID] == {"spa-kobido", "spa-gorace-kamienie", "spa-relaks", "asmr-szept"}
+    assert by_group[SPA_GROUP_ID] == {"spa-kobido", "spa-gorace-kamienie", "spa-relaks", "asmr-szept", "claudia-wow"}
     assert ASMR_STATION_IDS <= CALM_STATION_IDS
 
 

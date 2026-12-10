@@ -13,6 +13,7 @@ from .popular_genres import POPULAR_BUILTIN_STATIONS, POPULAR_GROUP, POPULAR_REC
 from .recorder import STATION_SPECS
 from .vocal_stations import VOCAL_BUILTIN_STATIONS, VOCAL_GROUP, VOCAL_RECORDER_SPECS, vocal_spec_extras
 from .calm_stations import CALM_BUILTIN_STATIONS, CALM_RECORDER_SPECS, SLEEP_GROUP, SPA_GROUP, calm_spec_extras
+from .local_model_stations import LOCAL_MODEL_STATION_IDS, LOCAL_MODEL_STATIONS
 
 SLUG_RE = re.compile(r"^[a-z0-9-]{2,48}$")
 
@@ -437,6 +438,7 @@ def _build_default_stations() -> list[dict[str, Any]]:
     stations.extend([{**st, "enabled": True, "is_builtin": True} for st in POPULAR_BUILTIN_STATIONS])
     stations.extend([{**st, "enabled": True, "is_builtin": True} for st in VOCAL_BUILTIN_STATIONS])
     stations.extend([{**st, "enabled": True, "is_builtin": True} for st in CALM_BUILTIN_STATIONS])
+    stations.extend(LOCAL_MODEL_STATIONS)
     return stations
 
 
@@ -599,6 +601,10 @@ class CatalogService:
         }
 
     def active_specs(self) -> dict[str, dict[str, Any]]:
+        """Recorder specs for every enabled station the Lyria recorder should fill.
+
+        Stations fed by a local model (LOCAL_MODEL_STATION_IDS) are listed for listeners but never recorded here.
+        """
         pub = self.public_catalog()
         return {
             st["id"]: {
@@ -614,6 +620,7 @@ class CatalogService:
                 **calm_spec_extras(st["id"]),
             }
             for st in pub["stations"]
+            if st["id"] not in LOCAL_MODEL_STATION_IDS
         }
 
     def upsert_group(

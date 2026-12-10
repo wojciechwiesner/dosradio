@@ -85,6 +85,13 @@ describe('Music Groups & 42 Stations Catalog', () => {
     });
     expect(stationsForGroup('synth-filmowa').some((s) => s.id === 'stranger-synth')).toBe(true);
   });
+
+  it('places an API-only station in the group named by group_id (server payload shape)', () => {
+    applyCatalog({ stations: [{ id: 'claudia-wow', name: 'Claudia Wow', group_id: 'spa', host: 'Nina' }] });
+    expect(stationsForGroup('spa').some((s) => s.id === 'claudia-wow')).toBe(true);
+    expect(stationsForGroup('fokus-puls').some((s) => s.id === 'claudia-wow')).toBe(false);
+    applyCatalog(null);
+  });
 });
 
 describe('Auto-Ramówka 24/7 & View Switcher Preferences', () => {

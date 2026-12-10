@@ -554,7 +554,7 @@ export interface CatalogPayload {
     color?: string;
     stations?: string[];
   }>;
-  stations?: Array<Partial<Station> & { id: string }>;
+  stations?: Array<Partial<Station> & { id: string; group_id?: string | null }>;
 }
 
 /**
@@ -586,7 +586,9 @@ export function applyCatalog(payload: CatalogPayload | null | undefined): {
         continue;
       }
       const existing = stationMap.get(raw.id);
-      const groupId = (raw.group ?? existing?.group ?? 'fokus-puls') as MusicGroupId;
+      // GET /radio-api/catalog sends `group_id`; older payloads and tests use `group`. Static stations keep
+      // their bundled group, `group_id` only places stations the bundle does not know (e.g. claudia-wow).
+      const groupId = (raw.group ?? existing?.group ?? raw.group_id ?? 'fokus-puls') as MusicGroupId;
       stationMap.set(raw.id, {
         id: raw.id,
         name: raw.name ?? existing?.name ?? raw.id,

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- **Claudia Wow** (group "Masaż i Spa"): light, festive beauty-salon station whose music comes from a local model
+  (ACE-Step 1.5 turbo, MIT) on the Mac mini, uploaded as 30 s Opus segments into `data/archive/claudia-wow/`.
+  `app/local_model_stations.py` keeps it out of `catalog.active_specs()`, so the Lyria recorder never records it.
+  Tests: `server/tests/test_local_model_stations.py`.
+
+### Fixed
+- `applyCatalog` reads `group_id` from `GET /radio-api/catalog`, so a station known only to the API lands in its own
+  group instead of "Fokus i Puls". Bundled stations keep their bundled group.
+
 - `server/scripts/ramp-recorder.sh`: raises recorder sessions step by step on borg, measuring API latency and failures,
   and reverts to the last good level. Measured 2026-12-10: 3, 5, 8 sessions clean; 11 hit Google quota (`1011 exceeded
   your current quota`), so production runs 10.
