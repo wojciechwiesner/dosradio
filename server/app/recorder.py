@@ -271,11 +271,14 @@ class StationRecorder:
         specs_provider=None,
         on_segment_recorded=None,
         concurrency: int | None = None,
+        api_keys: list[str] | None = None,
     ) -> None:
         self.concurrency = max(1, concurrency if concurrency is not None else recorder_concurrency_from_env())
         self.active_stations: set[str] = set()
         self.session_failures = 0
         self.api_key = api_key
+        # Each Google project has its own Lyria quota; worker i uses keys[i % len(keys)] so sessions spread evenly.
+        self.api_keys: list[str] = [k for k in (api_keys or []) if k] or [api_key]
         self.archives = archives
         self.specs_provider = specs_provider
         self.on_segment_recorded = on_segment_recorded
@@ -296,6 +299,8 @@ class StationRecorder:
     def pick_station_to_record(self, exclude: set[str] | None = None) -> str | None:
         """Prioritise stations with the fewest recorded segments, skipping `exclude`.
 
+        A spec may carry `record_priority` (default 1): the segment count is divided by it, so a station with
+        priority 4 keeps getting sessions until it holds four times as much as the others.
         Returns None when every station is already being recorded by another worker.
         """
         specs = self._active_specs()
@@ -304,7 +309,8 @@ class StationRecorder:
             if exclude and sid in exclude:
                 continue
             arch = self.archives.get(sid)
-            stats.append((len(arch.list_segments()), sid))
+            priority = max(float(specs[sid].get("record_priority", 1) or 1), 0.01)
+            stats.append((len(arch.list_segments()) / priority, sid))
         if not stats:
             return None
         stats.sort()
@@ -333,7 +339,7 @@ class StationRecorder:
             spec = specs.get(station_id) or STATION_SPECS[station_id]
             log.info("[worker %d] Recording station %s (prompt: %s...)", index, station_id, spec["prompt"][:40])
             try:
-                await self.record_session(station_id, spec)
+                await self.record_session(station_id, spec, api_key=self.api_keys[index % len(self.api_keys)])
             except Exception as error:
                 self.session_failures += 1
                 log.warning("[worker %d] Recorder session for %s failed: %s; backing off %ds",
@@ -343,9 +349,10 @@ class StationRecorder:
                 self.active_stations.discard(station_id)
             await asyncio.sleep(2)
 
-    async def record_session(self, station_id: str, spec: dict, num_segments: int = SEGMENTS_PER_SESSION) -> None:
+    async def record_session(self, station_id: str, spec: dict, num_segments: int = SEGMENTS_PER_SESSION,
+                             api_key: str | None = None) -> None:
         arch = self.archives.get(station_id)
-        url = LYRIA_URL + self.api_key
+        url = LYRIA_URL + (api_key or self.api_key)
         async with websockets.connect(url, max_size=None, open_timeout=20) as ws:
             await ws.send(json.dumps({"setup": {"model": "models/lyria-realtime-exp"}}))
             prompts = [{"text": spec["prompt"], "weight": 1.3}]

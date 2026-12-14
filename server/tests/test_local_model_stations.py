@@ -52,3 +52,23 @@ def test_whisper_techno_stations_are_recorded_in_vocalization_mode(tmp_path):
         assert specs[sid]["vocal"] is True
         assert "melodic synth leads" in specs[sid]["negative"]
         assert music_generation_config(specs[sid])["musicGenerationMode"] == "VOCALIZATION"
+
+
+def test_approved_classic_stations_and_detroit_priority(tmp_path):
+    from app.whisper_techno import CLASSIC_IDS
+
+    catalog, archives = make_catalog(tmp_path)
+    specs = catalog.active_specs()
+    assert {"timeless-detroit", "timeless-dub-techno", "dnb-rollers-minimal", "lenne-schranz"} <= set(specs)
+    for sid in CLASSIC_IDS:
+        assert specs[sid].get("vocal") is not True
+    assert specs["timeless-detroit"]["record_priority"] == 6
+    # Detroit with 50 segments still wins against an empty-ish station holding 10 (50/6 < 10).
+    for _ in range(50):
+        archives.get("timeless-detroit").add_segment(b"x", is_live=False)
+    for sid in specs:
+        if sid != "timeless-detroit":
+            for _ in range(10):
+                archives.get(sid).add_segment(b"x", is_live=False)
+    recorder = StationRecorder("k", archives, specs_provider=catalog.active_specs)
+    assert recorder.pick_station_to_record() == "timeless-detroit"

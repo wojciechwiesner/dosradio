@@ -43,7 +43,7 @@ async def test_workers_record_distinct_stations_in_parallel(tmp_path, monkeypatc
     started: list[str] = []
     peak = 0
 
-    async def fake_session(station_id, spec, num_segments=6):
+    async def fake_session(station_id, spec, num_segments=6, api_key=None):
         nonlocal peak
         started.append(station_id)
         peak = max(peak, len(rec.active_stations))
@@ -58,3 +58,27 @@ async def test_workers_record_distinct_stations_in_parallel(tmp_path, monkeypatc
     await asyncio.wait_for(task, timeout=3)
     assert peak == 3
     assert rec.active_stations == set()
+
+
+def test_workers_spread_sessions_across_all_api_keys(tmp_path, monkeypatch):
+    """Each Google key has its own Lyria quota: worker i must use keys[i % n]."""
+    import asyncio
+
+    rec = StationRecorder("k0", ArchiveRegistry(tmp_path), specs_provider=lambda: SPECS, concurrency=4,
+                          api_keys=["k0", "k1"])
+    used: list[tuple[int, str]] = []
+
+    async def fake_session(station_id, spec, num_segments=6, api_key=None):
+        used.append((station_id, api_key))
+        rec.running = False
+
+    monkeypatch.setattr(rec, "record_session", fake_session)
+
+    async def run():
+        rec.running = True
+        await asyncio.gather(*(rec._worker_loop(i) for i in range(4)))
+
+    asyncio.run(run())
+    assert {key for _, key in used} <= {"k0", "k1"}
+    assert rec.api_keys == ["k0", "k1"]
+    assert StationRecorder("solo", ArchiveRegistry(tmp_path), specs_provider=lambda: SPECS).api_keys == ["solo"]

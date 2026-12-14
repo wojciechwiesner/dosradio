@@ -43,6 +43,7 @@ async def run() -> None:
         settings.gemini_api_key,
         archives,
         specs_provider=catalog.active_specs,
+        api_keys=settings.key_pool.all_keys(),
         on_segment_recorded=lambda sid, secs: telemetry.record_tokens(
             feature=f"lyria:{sid}", model="lyria-realtime-exp", prompt_tokens=0, output_tokens=0, audio_seconds=secs
         ),

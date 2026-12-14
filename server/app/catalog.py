@@ -14,7 +14,7 @@ from .recorder import STATION_SPECS
 from .vocal_stations import VOCAL_BUILTIN_STATIONS, VOCAL_GROUP, VOCAL_RECORDER_SPECS, vocal_spec_extras
 from .calm_stations import CALM_BUILTIN_STATIONS, CALM_RECORDER_SPECS, SLEEP_GROUP, SPA_GROUP, calm_spec_extras
 from .local_model_stations import LOCAL_MODEL_STATION_IDS, LOCAL_MODEL_STATIONS
-from .whisper_techno import WHISPER_TECHNO_STATIONS, whisper_spec_extras
+from .whisper_techno import CLASSIC_STATIONS, WHISPER_TECHNO_STATIONS, whisper_spec_extras
 
 SLUG_RE = re.compile(r"^[a-z0-9-]{2,48}$")
 
@@ -441,6 +441,7 @@ def _build_default_stations() -> list[dict[str, Any]]:
     stations.extend([{**st, "enabled": True, "is_builtin": True} for st in CALM_BUILTIN_STATIONS])
     stations.extend(LOCAL_MODEL_STATIONS)
     stations.extend(WHISPER_TECHNO_STATIONS)
+    stations.extend(CLASSIC_STATIONS)
     return stations
 
 
