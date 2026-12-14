@@ -134,7 +134,9 @@ export function podsPane(app) {
     <li><button class="btn small" type="button" id="stoicPlay">${t('showcasePlay')}</button><span>${esc(stoicPillTitle())}</span></li></ul>
   </section>
   ${prog.length ? `<section class="group"><h2>${t('inProgramme')}</h2><ul class="list">${prog.map(x => `<li style="align-items:center"><span style="flex:1">${esc(x.title)} (${x.done}/${x.total})</span><button class="btn small" type="button" data-rm="${esc(x.pillId)}" aria-label="${esc(t('remove'))}">×</button></li>`).join('')}</ul></section>` : ''}
-  <section class="group"><h2>${t('pillTitle')}</h2><p class="lead">${t('pillOff')}</p></section>`;
+  <section class="group"><h2>${t('pillTitle')}</h2><p class="lead">${t('pillOff')}</p></section>
+  ${myPodsHtml(app)}
+  ${sharedPodsHtml(app)}`;
   return { html, bind: root => {
     const form = root.querySelector('#podForm');
     root.querySelectorAll('[data-idea]').forEach(b => b.addEventListener('click', () => { root.querySelector('#podTopic').value = b.textContent; }));
@@ -144,5 +146,50 @@ export function podsPane(app) {
     root.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => { e.pills.remove(b.dataset.rm); app.renderPane('pods'); }));
     root.querySelector('#pillForm')?.addEventListener('submit', ev => { ev.preventDefault(); app.makePill(root.querySelector('#pillUrl').value.trim(), root.querySelector('#pillInfo')); });
     root.querySelectorAll('[data-pill]').forEach(b => b.addEventListener('click', () => app.queueSavedPill(b.dataset.pill)));
+    root.querySelectorAll('[data-podact]').forEach(b => b.addEventListener('click', () => app.podAction(b.dataset.podact, b.dataset.id, b.dataset.token)));
+    root.querySelector('#sharedForm')?.addEventListener('submit', ev => { ev.preventDefault(); app.searchShared(root.querySelector('#sharedQ').value.trim()); });
   } };
+}
+
+const PLAY_BTN = (attrs, label) => `<button class="btn small" type="button" ${attrs} aria-label="${esc(label)}">${t('showcasePlay')}</button>`;
+
+/** "Moje podcasty": own podcasts (share / share with everyone) and podcasts others sent (remove). */
+function myPodsHtml(app) {
+  if (!app.api.live || !app.me?.registered) return '';
+  const items = app.podState.mine || [];
+  const row = p => {
+    const title = p.title || p.site_title || 'Podcast';
+    const meta = [];
+    if (p.source === 'shared') meta.push(`<span class="tag">${esc(t('podFrom', { name: p.from_name || '?' }))}</span>`);
+    if (p.share_status && p.share_status !== 'private') meta.push(`<span class="tag">${esc(t('shareStatus_' + p.share_status))}</span>`);
+    const acts = [];
+    if (p.status === 'ready') {
+      if (p.source === 'shared') acts.push(`<button class="btn small" type="button" data-podact="remove" data-id="${esc(p.id)}">${t('podRemove')}</button>`);
+      else {
+        acts.push(`<button class="btn small" type="button" data-podact="share" data-id="${esc(p.id)}">${t('podShare')}</button>`);
+        if (p.share_status !== 'hidden') {
+          const on = p.share_status === 'public' || p.share_status === 'review';
+          acts.push(`<button class="btn small" type="button" aria-pressed="${on}" data-podact="${on ? 'unpublish' : 'publish'}" data-id="${esc(p.id)}">${on ? t('podUnpublic') : t('podPublic')}</button>`);
+        }
+      }
+    }
+    return `<li style="flex-wrap:wrap;gap:6px">${p.status === 'ready' ? PLAY_BTN(`data-podact="play" data-id="${esc(p.id)}"`, title) : ''}
+      <span style="flex:1;min-width:140px">${esc(title)} ${meta.join(' ')}</span>${acts.join('')}</li>`;
+  };
+  return `<section class="group"><h2>${t('myPods')} ${lock(app)}</h2>
+    <ul class="list">${items.length ? items.map(row).join('') : `<li><span>${t('myPodsEmpty')}</span></li>`}</ul></section>`;
+}
+
+/** "Udostępnione": public podcasts with search, open to everyone; playing needs Plus. */
+function sharedPodsHtml(app) {
+  if (!app.api.live) return '';
+  const items = app.podState.shared || [];
+  const row = p => `<li style="flex-wrap:wrap;gap:6px">${PLAY_BTN(`data-podact="playShared" data-id="${esc(p.id)}"`, p.title)}
+      <span style="flex:1;min-width:140px">${esc(p.title)} <span class="tag">${esc(t('podBy', { name: p.owner_name || '?' }))}</span></span>
+      ${app.me?.registered ? `<button class="btn small" type="button" data-podact="save" data-token="${esc(p.token)}">${t('podSave')}</button>` : ''}</li>`;
+  return `<section class="group"><h2>${t('sharedPods')}</h2>
+    <form id="sharedForm" role="search" style="display:flex;gap:8px;margin-bottom:8px"><label class="field" for="sharedQ" style="flex:1"><span class="sr-only">${t('sharedPh')}</span>
+      <input id="sharedQ" maxlength="80" type="search" value="${esc(app.podState.sharedQuery || '')}" placeholder="${esc(t('sharedPh'))}"></label>
+      <button class="btn" type="submit">${t('sharedSearch')}</button></form>
+    <ul class="list">${items.length ? items.map(row).join('') : `<li><span>${t('sharedEmpty')}</span></li>`}</ul></section>`;
 }

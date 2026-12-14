@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- **Orbita: "Moje podcasty" and "Udostępnione"** in the Podcasts pane: play your podcasts and ones shared with you,
+  "Udostępnij" (link copied, optional account e-mail), "Udostępnij wszystkim" / withdraw, remove received ones,
+  search the public list and save a podcast to your list. `?podcast=sp_...` links open in Orbita too. PL/EN/RU.
 - **Claudia Wow** (group "Masaż i Spa"): light, festive beauty-salon station whose music comes from a local model
   (ACE-Step 1.5 turbo, MIT) on the Mac mini, uploaded as 30 s Opus segments into `data/archive/claudia-wow/`.
   `app/local_model_stations.py` keeps it out of `catalog.active_specs()`, so the Lyria recorder never records it.

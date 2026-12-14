@@ -33,6 +33,15 @@ export class LiveApi {
   newsDigest() { return req('/radio-api/plus/news-digest'); }
   podcast(topic) { return post('/radio-api/plus/podcast', { ...(topic ? { topic } : {}), lang: getLang() }); }
   pills() { return req('/radio-api/plus/pills'); }
+  myPodcasts() { return req('/radio-api/plus/podcasts').then(j => j.podcasts || []); }
+  podcastManifest(id) { return req(`/radio-api/plus/podcast/${encodeURIComponent(id)}`); }
+  sharePodcast(id, email = '') { return post(`/radio-api/plus/podcast/${encodeURIComponent(id)}/share`, email ? { email } : {}); }
+  publishPodcast(id) { return post(`/radio-api/plus/podcast/${encodeURIComponent(id)}/publish`, {}); }
+  unpublishPodcast(id) { return req(`/radio-api/plus/podcast/${encodeURIComponent(id)}/publish`, { method: 'DELETE' }); }
+  removeSharedPodcast(id) { return req(`/radio-api/plus/podcasts/shared/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
+  sharedPodcasts(query = '') { return req(`/radio-api/podcasts/shared?${q({ q: query })}`).then(j => j.podcasts || []); }
+  sharedPodcast(token) { return req(`/radio-api/podcasts/shared/${encodeURIComponent(token)}`).then(j => j.podcast); }
+  claimSharedPodcast(token) { return post(`/radio-api/podcasts/shared/${encodeURIComponent(token)}/claim`); }
   pill(url) { return post('/radio-api/plus/pill', { url }); }
   pillsBatch(text) { return post('/radio-api/plus/pills/batch', { text }); }
   pillStatus(id) { return req(`/radio-api/plus/pill/${encodeURIComponent(id)}`); }
@@ -73,6 +82,8 @@ export class LiveApi {
 export class DemoApi {
   live = false;
   constructor() { this.trialRemaining = 3600; this.started = false; this.registered = false; this.prefs = { keywords: [], rss_feeds: [] }; this.gmail = false; this.podcastsMade = 0; }
+  async myPodcasts() { return []; }
+  async sharedPodcasts() { return []; }
   async me() { return { allowed: this.trialRemaining > 0 || this.registered, registered: this.registered, trial_started: this.started, trial_remaining: this.trialRemaining, plus: false, demo: true }; }
   async startTrial() { this.started = true; return this.me(); }
   async register() { const e = new Error('demo'); e.demo = true; throw e; }

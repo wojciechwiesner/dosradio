@@ -27,7 +27,7 @@ const app = {
   api: null, core: new AudioCore(), engine: null, scene: null, sales: null,
   me: null, billing: null, connectors: null,
   mineState: { keywords: [], feeds: [], digest: [], gmailSample: false },
-  podState: { pills: [], current: null },
+  podState: { pills: [], current: null, mine: [], shared: [], sharedQuery: '' },
   history: [],
 };
 let prefs = loadPrefs();
@@ -646,6 +646,84 @@ app.queueSavedPill = id => {
   app.toast(t('addedToProg', { title: p.title })); app.ensureEntered(); if (!app.engine.playing) app.togglePlay(true);
 };
 
+/* =========================================================  podcast sharing  */
+async function loadMyPods() {
+  if (!app.api.live || !app.me?.registered) return;
+  try { app.podState.mine = await app.api.myPodcasts(); } catch { app.podState.mine = []; }
+  app.renderPane('pods');
+}
+async function loadShared() {
+  if (!app.api.live) return;
+  try { app.podState.shared = await app.api.sharedPodcasts(app.podState.sharedQuery); } catch { app.podState.shared = []; }
+  app.renderPane('pods');
+}
+app.searchShared = query => { app.podState.sharedQuery = query; loadShared(); };
+const shareUrl = path => new URL(path, location.origin).toString();
+async function copyText(text) { try { await navigator.clipboard.writeText(text); return true; } catch { return false; } }
+async function playStored(id, title) {
+  const e = app.engine;
+  if (app.podState.current) { e.stopPodcast(); return; }
+  if (!app.me?.plus) { app.sales.open('locked'); return; }
+  app.ensureEntered();
+  try {
+    const pod = await app.api.podcastManifest(id);
+    app.podState.current = id; app.renderPane('pods');
+    await e.playPodcast({ ...pod, title: pod.title || title, id });
+  } catch (err) {
+    if (err.status === 402) app.sales.open('locked'); else app.toast(err.message, { error: true });
+  }
+}
+async function saveShared(token, quiet = false) {
+  try {
+    const res = await app.api.claimSharedPodcast(token);
+    if (!quiet || !res.own) app.toast(res.own ? t('podOwn') : t('podSaved', { title: res.podcast.title }));
+    await loadMyPods();
+    return true;
+  } catch (err) {
+    app.toast(err.status === 401 ? t('podLogin') : err.message, { error: true, long: true });
+    return false;
+  }
+}
+app.podAction = async (action, id, token) => {
+  const item = (app.podState.mine || []).find(p => p.id === id) || (app.podState.shared || []).find(p => p.id === id);
+  try {
+    if (action === 'play' || action === 'playShared') return await playStored(id, item?.title);
+    if (action === 'save') return await saveShared(token);
+    if (action === 'remove') { await app.api.removeSharedPodcast(id); return await loadMyPods(); }
+    if (action === 'share') {
+      const email = (window.prompt(t('podSharePrompt'), '') || '').trim();
+      const res = await app.api.sharePodcast(id, email);
+      const url = shareUrl(res.share_path);
+      await copyText(url);
+      app.toast(!email ? t('podLinkCopied', { url }) : res.delivered ? t('podDelivered', { email, url }) : t('podNoAccount', { email, url }), { long: true });
+      return;
+    }
+    if (action === 'publish') {
+      const res = await app.api.publishPodcast(id);
+      app.toast(res.message || res.status, { error: res.status === 'rejected' || res.status === 'hidden', long: true });
+    } else if (action === 'unpublish') {
+      await app.api.unpublishPodcast(id);
+      app.toast(t('podUnpublished'));
+    }
+    await loadMyPods(); await loadShared();
+  } catch (err) {
+    app.toast(err.status === 401 ? t('podLogin') : err.message, { error: true });
+  }
+};
+/** ?podcast=sp_... link: shows who shared it and saves it to the list once signed in. */
+async function openSharedLink() {
+  const token = new URLSearchParams(location.search).get('podcast');
+  if (!token || !app.api.live) return;
+  try {
+    const pod = await app.api.sharedPodcast(token);
+    app.toast(t('podSharedWith', { name: pod.owner_name || '?', title: pod.title }), { long: true });
+    if (app.me?.registered && await saveShared(token, true)) {
+      const url = new URL(location.href); url.searchParams.delete('podcast'); history.replaceState(null, '', url.toString());
+      app.openTab?.('pods');
+    }
+  } catch (err) { app.toast(err.message, { error: true }); }
+}
+
 /* =========================================================  palette  */
 const palette = $('#palette'), palInput = $('#palInput'), palList = $('#palList');
 let palItems = [], palSel = 0;
@@ -711,11 +789,14 @@ $('#enterSound').addEventListener('click', e => { e.stopPropagation(); enter(tru
 $('#enterMute').addEventListener('click', e => { e.stopPropagation(); enter(false); });
 $('#infoBtn').addEventListener('click', () => { $('#info').hidden = false; });
 $('#trialPill').addEventListener('click', () => app.openTab('plus'));
+let sharedLinkHandled = false;
 app.refreshMe = async () => {
   try { app.me = await app.api.me(); } catch { app.me = app.me || { allowed: true, registered: false, plus: false }; }
   app.billing = await app.api.billing();
   app.sales.renderTrial(); app.sales.renderPip(); app.renderPane('plus'); app.renderPane('pods'); app.renderPane('mine');
   if (app.me?.plus) { loadDigest(); loadPills(); }
+  loadMyPods(); loadShared();
+  if (!sharedLinkHandled) { sharedLinkHandled = true; openSharedLink(); }
   return app.me;
 };
 function showStartNotice(on) { const n = $('#startNotice'); if (n) n.hidden = !on; }
