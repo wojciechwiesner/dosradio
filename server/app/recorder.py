@@ -27,8 +27,9 @@ BYTES_PER_SECOND = 48000 * 2 * 2  # 48kHz, 16-bit, stereo = 192,000 bytes/sec
 TARGET_CHUNK_BYTES = int(TARGET_SEGMENT_SECONDS * BYTES_PER_SECOND)
 SEGMENTS_PER_SESSION = 6  # three minutes; a measured 3-minute session held its tone
 DEFAULT_RECORDER_CONCURRENCY = 1
-# Google allows ~9-11 parallel Lyria sessions per API key (measured 2026-11-05); the key is shared with Synthapse.
-MAX_RECORDER_CONCURRENCY = 11
+# Google allows ~9-11 parallel Lyria sessions per API key (measured 2026-11-05). With GEMINI_API_KEYS the recorder
+# spreads workers over the keys, so the cap covers two keys; keep DOSRADIO_RECORDER_SESSIONS <= 9 x number of keys.
+MAX_RECORDER_CONCURRENCY = 22
 WORKER_START_STAGGER_SECONDS = 3
 IDLE_RETRY_SECONDS = 30
 ERROR_BACKOFF_SECONDS = 10
